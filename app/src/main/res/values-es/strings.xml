@@ -1464,8 +1464,8 @@
     <string name="sync_once_a_day">Una vez al día</string>
     <string name="sync_never">Nunca</string>
     <string name="sync_both_ways">En ambos sentidos</string>
-    <string name="sync_direction_up">De Sponka a %1$s</string>
-    <string name="sync_direction_down">De %1$s a Sponka</string>
+    <string name="sync_direction_up">De OpenSung Notes a %1$s</string>
+    <string name="sync_direction_down">De %1$s a OpenSung Notes</string>
     <string name="sync_none_off">Ninguno - desactivado</string>
     <string name="sync_start_setup">Iniciar configuración</string>
     <string name="sync_setup_title">Configurar la sincronización en la nube</string>
@@ -1503,7 +1503,7 @@
     <string name="sync_sign_in_failed">No se pudo iniciar sesión</string>
     <string name="sync_sign_in">Iniciar sesión</string>
     <string name="sync_gdrive_notice_title">Acceso a Google Drive</string>
-    <string name="sync_gdrive_notice">Sponka solo ve las notas que ha sincronizado. Los archivos que añadas directamente a Google Drive, en el navegador o en la app de Drive, no aparecerán en Sponka.</string>
+    <string name="sync_gdrive_notice">OpenSung Notes solo ve las notas que ha sincronizado. Los archivos que añadas directamente a Google Drive, en el navegador o en la app de Drive, no aparecerán en OpenSung Notes.</string>
     <string name="sync_gdrive_hint">n-notes solo ve las carpetas y archivos que ha creado, así que elige o crea aquí la carpeta de sincronización.</string>
     <string name="sync_email">Correo electrónico</string>
     <string name="sync_password">Contraseña</string>
@@ -1623,7 +1623,7 @@
     <string name="working">Procesando...</string>
     <string name="download">Descargar</string>
     <string name="failed_reason">Error: %1$s</string>
-    <string name="update_intro">Busca en GitHub una versión más reciente de Sponka.</string>
+    <string name="update_intro">Busca en GitHub una versión más reciente de OpenSung Notes.</string>
     <string name="update_check_on_startup">Buscar actualizaciones al iniciar la app</string>
     <string name="update_check_failed">No se pudieron buscar actualizaciones</string>
     <string name="update_check">Buscar actualizaciones</string>
@@ -1635,11 +1635,11 @@
     <string name="update_view_release">Ver versión</string>
     <string name="release_notes">Notas de la versión</string>
     <string name="update_available">Actualización disponible</string>
-    <string name="update_is_out">Ya está disponible Sponka %1$s.</string>
+    <string name="update_is_out">Ya está disponible OpenSung Notes %1$s.</string>
     <string name="update_later">Más tarde</string>
     <string name="update_turn_off">Desactivar</string>
-    <string name="update_on_play">Hay una versión más nueva de Sponka en Google Play.</string>
-    <string name="update_ready">La actualización está lista. Reinicia Sponka para terminarla.</string>
+    <string name="update_on_play">Hay una versión más nueva de OpenSung Notes en Google Play.</string>
+    <string name="update_ready">La actualización está lista. Reinicia OpenSung Notes para terminarla.</string>
     <string name="update_restart">Reiniciar</string>
     <string name="sync_syncing_progress">Sincronizando %1$s</string>
     <string name="sync_not_synced_yet">%1$s: aún no sincronizado</string>
@@ -1655,7 +1655,7 @@
     <string name="close">Cerrar</string>
     <string name="sync_found_by">Detectado por %1$s el %2$s</string>
     <string name="about_fork_tagline">Una versión personalizada de xnotes, una app de notas a mano y bocetos para Android. Antes n-notes.</string>
-    <string name="help_make_n_notes_better">Ayuda a mejorar Sponka</string>
+    <string name="help_make_n_notes_better">Ayuda a mejorar OpenSung Notes</string>
     <string name="about_team">Equipo</string>
     <string name="about_special_thanks">Agradecimientos especiales</string>
     <string name="about_help_docs">Ayuda y documentación</string>
@@ -1671,9 +1671,9 @@
     <string name="about_role_manager">Gestor del proyecto</string>
     <string name="about_role_xnotes">Autor de xnotes</string>
     <string name="about_role_tester">Tester/Reportes</string>
-    <string name="ocr_unavailable_fdroid">El reconocimiento de escritura a mano y de matemáticas no está en la versión de F-Droid, porque F-Droid no permite las bibliotecas que necesita. Para usarlo, instala Sponka desde GitHub o Google Play.</string>
-    <string name="ocr_get_github">Descargar Sponka desde GitHub</string>
-    <string name="ocr_get_play">Descargar Sponka en Google Play</string>
+    <string name="ocr_unavailable_fdroid">El reconocimiento de escritura a mano y de matemáticas no está en la versión de F-Droid, porque F-Droid no permite las bibliotecas que necesita. Para usarlo, instala OpenSung Notes desde GitHub o Google Play.</string>
+    <string name="ocr_get_github">Descargar OpenSung Notes desde GitHub</string>
+    <string name="ocr_get_play">Descargar OpenSung Notes en Google Play</string>
     <string name="ocr_recognizing_handwriting">Reconociendo escritura a mano...</string>
     <string name="ocr_handwriting_failed">Error en el reconocimiento de escritura a mano: %1$s</string>
     <string name="ocr_no_text">No se reconoció ningún texto</string>
@@ -1773,9 +1773,9 @@
     <string name="tab_options">Opciones de pestaña</string>
     <string name="preview_background">Cambiar fondo de la vista previa</string>
     <string name="view_show_unsupported">Mostrar archivos no compatibles</string>
-    <string name="pref_show_unsupported">Mostrar archivos que Sponka no puede abrir</string>
+    <string name="pref_show_unsupported">Mostrar archivos que OpenSung Notes no puede abrir</string>
     <string name="unsupported_file_title">Archivo no compatible</string>
-    <string name="unsupported_file_body">%1$s no se puede abrir en Sponka.</string>
+    <string name="unsupported_file_body">%1$s no se puede abrir en OpenSung Notes.</string>
     <string name="open_in_split">Abrir en pantalla dividida</string>
     <string name="close_split">Cerrar pantalla dividida</string>
     <string name="unsplit_tab">Separar</string>

@@ -69,13 +69,13 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 private enum class CloneEditorAction {
-    SAVE, SAVE_AS, SHARE, ADD_PAGE, DELETE_PAGE, TOGGLE_READ_ONLY,
+    SAVE, SAVE_AS, SHARE, PASTE, SEARCH, ADD_PAGE, DELETE_PAGE, TOGGLE_READ_ONLY,
     FIT_PAGE, FIT_WIDTH, ORIGINAL, INFO,
 }
 
 /**
- * Editor chrome for the preview. The document itself remains the existing Android canvas view.
- * All dp/sp geometry and colour roles are provisional ASSUMPTION/UNVERIFIED, not parity evidence.
+ * Editor chrome for the original OpenSung Notes interface. The document itself remains the existing
+ * Android canvas view. All dp/sp geometry and colour roles are ASSUMPTION/UNVERIFIED, not parity evidence.
  */
 @Composable
 internal fun CloneEditorScreen(
@@ -223,6 +223,8 @@ internal fun CloneEditorScreen(
             CloneEditorAction.SAVE -> saveCurrent()
             CloneEditorAction.SAVE_AS -> launchSaveAs()
             CloneEditorAction.SHARE -> shareCurrent()
+            CloneEditorAction.PASTE -> paste()
+            CloneEditorAction.SEARCH -> if (!editor.canvasOpen) searchOpen = true
             CloneEditorAction.ADD_PAGE -> if (!editor.canvasOpen) editor.addPage()
             CloneEditorAction.DELETE_PAGE -> if (!editor.canvasOpen) editor.deleteCurrentPage()
             CloneEditorAction.TOGGLE_READ_ONLY -> if (!editor.canvasOpen) editor.toggleReadOnly()
@@ -323,10 +325,6 @@ internal fun CloneEditorScreen(
                 onTool = ::selectTool,
                 onUndo = ::undo,
                 onRedo = ::redo,
-                onPaste = ::paste,
-                onAttach = { imagePicker.launch(arrayOf("image/*")) },
-                onSearch = { if (!canvas) searchOpen = true },
-                onMore = { overflowOpen = true },
             )
         }
 
@@ -430,7 +428,9 @@ private fun CloneEditorTopBar(
                     DropdownMenuItem(text = { Text(stringResource(R.string.clone_save_as)) }, onClick = { onAction(CloneEditorAction.SAVE_AS) })
                 }
                 DropdownMenuItem(text = { Text(stringResource(R.string.clone_share)) }, onClick = { onAction(CloneEditorAction.SHARE) })
+                DropdownMenuItem(text = { Text(stringResource(R.string.clone_paste)) }, onClick = { onAction(CloneEditorAction.PASTE) })
                 if (!canvas) {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.clone_search)) }, onClick = { onAction(CloneEditorAction.SEARCH) })
                     DropdownMenuItem(text = { Text(stringResource(R.string.clone_add_page)) }, onClick = { onAction(CloneEditorAction.ADD_PAGE) })
                     DropdownMenuItem(text = { Text(stringResource(R.string.clone_delete_page)) }, onClick = { onAction(CloneEditorAction.DELETE_PAGE) })
                     DropdownMenuItem(text = { Text(stringResource(R.string.clone_read_only)) }, onClick = { onAction(CloneEditorAction.TOGGLE_READ_ONLY) })
@@ -457,10 +457,6 @@ private fun CloneEditorFormatBar(
     onTool: (Tool) -> Unit,
     onUndo: () -> Unit,
     onRedo: () -> Unit,
-    onPaste: () -> Unit,
-    onAttach: () -> Unit,
-    onSearch: () -> Unit,
-    onMore: () -> Unit,
 ) {
     val activeTool = if (canvas) editor.infinite.tool else editor.tool
     val canUndo = if (canvas) editor.infinite.canUndo else editor.canUndo
@@ -500,6 +496,30 @@ private fun CloneEditorFormatBar(
                     }
                 }
             }
+            CloneSymbolButton(
+                CloneSymbols.INK_HIGHLIGHTER,
+                stringResource(R.string.clone_highlighter),
+                { onTool(Tool.HIGHLIGHTER) },
+                selected = activeTool == Tool.HIGHLIGHTER,
+                selectedBackground = tokens.onChrome.copy(alpha = 0.12f),
+                tint = tokens.onChrome,
+            )
+            CloneSymbolButton(
+                CloneSymbols.INK_ERASER,
+                stringResource(R.string.clone_eraser),
+                { onTool(Tool.ERASER) },
+                selected = activeTool == Tool.ERASER,
+                selectedBackground = tokens.onChrome.copy(alpha = 0.12f),
+                tint = tokens.onChrome,
+            )
+            CloneSymbolButton(
+                CloneSymbols.INK_SELECTION,
+                stringResource(R.string.clone_select),
+                { onTool(Tool.SELECT) },
+                selected = activeTool in Tool.SELECTIONS,
+                selectedBackground = tokens.onChrome.copy(alpha = 0.12f),
+                tint = tokens.onChrome,
+            )
             CloneSymbolButton(CloneSymbols.TEXT_FIELDS, stringResource(R.string.clone_text), { onTool(Tool.TEXT) }, tint = tokens.onChrome)
             CloneSymbolButton(CloneSymbols.TITLE, stringResource(R.string.clone_text_box), { onTool(Tool.TEXT_BOX) }, tint = tokens.onChrome)
             if (!canvas) {
@@ -513,18 +533,6 @@ private fun CloneEditorFormatBar(
             }
             CloneSymbolButton(CloneSymbols.UNDO, stringResource(R.string.clone_undo), onUndo, enabled = canUndo, tint = tokens.onChrome)
             CloneSymbolButton(CloneSymbols.REDO, stringResource(R.string.clone_redo), onRedo, enabled = canRedo, tint = tokens.onChrome)
-        }
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 3.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            CloneSymbolButton(CloneSymbols.ATTACH_FILE, stringResource(R.string.clone_attach_image), onAttach, tint = tokens.onChrome)
-            CloneSymbolButton(CloneSymbols.CONTENT_PASTE, stringResource(R.string.clone_paste), onPaste, tint = tokens.onChrome)
-            if (!canvas) {
-                CloneSymbolButton(CloneSymbols.SEARCH, stringResource(R.string.clone_search), onSearch, tint = tokens.onChrome)
-            }
-            CloneSymbolButton(CloneSymbols.MORE_HORIZ, stringResource(R.string.clone_more), onMore, tint = tokens.onChrome)
         }
     }
 }

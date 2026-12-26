@@ -1334,8 +1334,8 @@
     <string name="sync_once_a_day">每天一次</string>
     <string name="sync_never">从不</string>
     <string name="sync_both_ways">双向</string>
-    <string name="sync_direction_up">Sponka 到 %1$s</string>
-    <string name="sync_direction_down">%1$s 到 Sponka</string>
+    <string name="sync_direction_up">OpenSung Notes 到 %1$s</string>
+    <string name="sync_direction_down">%1$s 到 OpenSung Notes</string>
     <string name="sync_none_off">无 - 关闭</string>
     <string name="sync_start_setup">开始设置</string>
     <string name="sync_setup_title">设置云同步</string>
@@ -1373,7 +1373,7 @@
     <string name="sync_sign_in_failed">登录失败</string>
     <string name="sync_sign_in">登录</string>
     <string name="sync_gdrive_notice_title">Google 云端硬盘访问权限</string>
-    <string name="sync_gdrive_notice">Sponka 只能看到它自己同步的笔记。直接添加到 Google 云端硬盘的文件（在浏览器或云端硬盘应用中）不会显示在 Sponka 中。</string>
+    <string name="sync_gdrive_notice">OpenSung Notes 只能看到它自己同步的笔记。直接添加到 Google 云端硬盘的文件（在浏览器或云端硬盘应用中）不会显示在 OpenSung Notes 中。</string>
     <string name="sync_gdrive_hint">n-notes 只能看到它自己创建的文件夹和文件，请在这里选择或创建同步文件夹。</string>
     <string name="sync_email">电子邮件</string>
     <string name="sync_password">密码</string>
@@ -1491,7 +1491,7 @@
     <string name="working">正在处理...</string>
     <string name="download">下载</string>
     <string name="failed_reason">失败：%1$s</string>
-    <string name="update_intro">在 GitHub 上检查是否有更新的 Sponka 版本。</string>
+    <string name="update_intro">在 GitHub 上检查是否有更新的 OpenSung Notes 版本。</string>
     <string name="update_check_on_startup">应用启动时检查更新</string>
     <string name="update_check_failed">检查更新失败</string>
     <string name="update_check">检查更新</string>
@@ -1503,11 +1503,11 @@
     <string name="update_view_release">查看发布页面</string>
     <string name="release_notes">版本说明</string>
     <string name="update_available">有可用更新</string>
-    <string name="update_is_out">Sponka %1$s 已发布。</string>
+    <string name="update_is_out">OpenSung Notes %1$s 已发布。</string>
     <string name="update_later">稍后</string>
     <string name="update_turn_off">关闭</string>
-    <string name="update_on_play">Google Play 上有更新版本的 Sponka。</string>
-    <string name="update_ready">更新已就绪。重启 Sponka 即可完成。</string>
+    <string name="update_on_play">Google Play 上有更新版本的 OpenSung Notes。</string>
+    <string name="update_ready">更新已就绪。重启 OpenSung Notes 即可完成。</string>
     <string name="update_restart">重启</string>
     <string name="sync_syncing_progress">正在同步 %1$s</string>
     <string name="sync_not_synced_yet">%1$s：尚未同步</string>
@@ -1521,7 +1521,7 @@
     <string name="close">关闭</string>
     <string name="sync_found_by">由 %1$s 在 %2$s 发现</string>
     <string name="about_fork_tagline">xnotes 的定制分支，一款 Android 手写笔记和速写应用。原名 n-notes。</string>
-    <string name="help_make_n_notes_better">帮助改进 Sponka</string>
+    <string name="help_make_n_notes_better">帮助改进 OpenSung Notes</string>
     <string name="about_team">团队</string>
     <string name="about_special_thanks">特别感谢</string>
     <string name="about_help_docs">帮助与文档</string>
@@ -1537,9 +1537,9 @@
     <string name="about_role_manager">项目经理</string>
     <string name="about_role_xnotes">xnotes 作者</string>
     <string name="about_role_tester">测试者/问题报告者</string>
-    <string name="ocr_unavailable_fdroid">F-Droid 版本不包含手写和数学识别，因为 F-Droid 不允许其所需的库。如需使用，请从 GitHub 或 Google Play 安装 Sponka。</string>
-    <string name="ocr_get_github">从 GitHub 获取 Sponka</string>
-    <string name="ocr_get_play">在 Google Play 获取 Sponka</string>
+    <string name="ocr_unavailable_fdroid">F-Droid 版本不包含手写和数学识别，因为 F-Droid 不允许其所需的库。如需使用，请从 GitHub 或 Google Play 安装 OpenSung Notes。</string>
+    <string name="ocr_get_github">从 GitHub 获取 OpenSung Notes</string>
+    <string name="ocr_get_play">在 Google Play 获取 OpenSung Notes</string>
     <string name="ocr_recognizing_handwriting">正在识别手写内容...</string>
     <string name="ocr_handwriting_failed">手写识别失败：%1$s</string>
     <string name="ocr_no_text">未识别到文本</string>
@@ -1720,9 +1720,9 @@
     <string name="tab_options">标签页选项</string>
     <string name="preview_background">切换预览背景</string>
     <string name="view_show_unsupported">显示不支持的文件</string>
-    <string name="pref_show_unsupported">显示 Sponka 无法打开的文件</string>
+    <string name="pref_show_unsupported">显示 OpenSung Notes 无法打开的文件</string>
     <string name="unsupported_file_title">不支持的文件</string>
-    <string name="unsupported_file_body">无法在 Sponka 中打开 %1$s。</string>
+    <string name="unsupported_file_body">无法在 OpenSung Notes 中打开 %1$s。</string>
     <string name="open_in_split">在分屏中打开</string>
     <string name="close_split">关闭分屏</string>
     <string name="unsplit_tab">取消分屏</string>

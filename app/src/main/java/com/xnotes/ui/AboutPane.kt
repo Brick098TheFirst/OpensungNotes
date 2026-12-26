@@ -98,11 +98,11 @@ fun AboutPane() {
             PrefCard {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     Image(
-                        painterResource(R.drawable.sponka_logo), contentDescription = null, modifier = Modifier.size(56.dp),
+                        painterResource(R.drawable.opensung_notes_logo), contentDescription = null, modifier = Modifier.size(56.dp),
                         colorFilter = ColorFilter.tint(palette.accent.toComposeColor()),
                     )
                     Column(Modifier.weight(1f)) {
-                        Text("Sponka", color = palette.text.toComposeColor(), fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                        Text("OpenSung Notes", color = palette.text.toComposeColor(), fontWeight = FontWeight.Bold, fontSize = 20.sp)
                         Spacer(Modifier.height(2.dp))
                         PrefHelp(stringResource(R.string.about_fork_tagline))
                         if (version.isNotEmpty()) {
@@ -180,7 +180,7 @@ private fun LinkCard(title: String?, vararg links: AboutLink) {
 private fun copyVersion(ctx: Context, version: String) {
     runCatching {
         val clip = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        clip.setPrimaryClip(ClipData.newPlainText("sponka version", "Sponka $version"))
+        clip.setPrimaryClip(ClipData.newPlainText("opensung notes version", "OpenSung Notes $version"))
         Toast.makeText(ctx, ctx.getString(R.string.version_copied), Toast.LENGTH_SHORT).show()
     }
 }
@@ -199,7 +199,7 @@ private fun bugReportUrl(issuesUrl: String, version: String): String {
 
 
         ---
-        Sponka ${version.ifEmpty { "(unknown)" }}
+        OpenSung Notes ${version.ifEmpty { "(unknown)" }}
         ${Build.MANUFACTURER} ${Build.MODEL}
         Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})
     """.trimIndent()

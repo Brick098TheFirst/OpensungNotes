@@ -27,7 +27,7 @@ import com.xnotes.R
 import com.xnotes.ui.theme.LocalPalette
 import com.xnotes.ui.theme.toComposeColor
 
-/** Provisional visual roles for the Samsung-inspired preview, not a claim of design parity. */
+/** Visual roles for the original OpenSung Notes Material interface. */
 internal data class CloneTokens(
     val home: Color,
     val chrome: Color,
@@ -42,10 +42,8 @@ internal data class CloneTokens(
 )
 
 /**
- * The existing Material palette supplies the surfaces and text roles. The coral accent and folder
- * tabs are raster samples from the candidate screenshots and remain ASSUMPTION/UNVERIFIED until a
- * device and version are established. The dark editor chrome is likewise a provisional candidate
- * sample, not a verified Samsung token.
+ * OpenSung Notes uses the existing Material palette and its own brand colors. Geometry remains
+ * provisional until a device reference is available; these are original, unverified values.
  */
 @Composable
 internal fun rememberCloneTokens(): CloneTokens {
@@ -54,19 +52,19 @@ internal fun rememberCloneTokens(): CloneTokens {
         val dark = palette.isDark
         CloneTokens(
             home = palette.desk.toComposeColor(),
-            chrome = if (dark) Color(0xFF252525) else palette.surface.toComposeColor(),
-            onChrome = if (dark) Color(0xFFF5F5F5) else palette.text.toComposeColor(),
+            chrome = if (dark) palette.desk.toComposeColor() else palette.surface.toComposeColor(),
+            onChrome = palette.text.toComposeColor(),
             text = palette.text.toComposeColor(),
             muted = palette.textDim.toComposeColor(),
             paper = palette.paper.toComposeColor(),
             border = palette.border.toComposeColor(),
-            accent = Color(0xFFF46A4E), // ASSUMPTION: candidate raster sample, not an approved token.
+            accent = palette.accent.toComposeColor(),
             onAccent = Color(0xFFFFFFFF),
             folderTabs = listOf(
-                Color(0xFFFCBE06), // ASSUMPTION: candidate folder-tab samples.
-                Color(0xFFA4BDFD),
-                Color(0xFFB8B8B8),
-                Color(0xFFFB7E7E),
+                Color(0xFF6C5CE7),
+                Color(0xFF0F766E),
+                Color(0xFFB45309),
+                Color(0xFFBE123C),
             ),
         )
     }

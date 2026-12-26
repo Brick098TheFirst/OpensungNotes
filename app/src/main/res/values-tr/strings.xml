@@ -1510,8 +1510,8 @@
     <string name="sync_once_a_day">Günde bir kez</string>
     <string name="sync_never">Asla</string>
     <string name="sync_both_ways">Çift yönlü</string>
-    <string name="sync_direction_up">Sponka → %1$s</string>
-    <string name="sync_direction_down">%1$s → Sponka</string>
+    <string name="sync_direction_up">OpenSung Notes → %1$s</string>
+    <string name="sync_direction_down">%1$s → OpenSung Notes</string>
     <string name="sync_none_off">Yok - kapalı</string>
     <string name="sync_start_setup">Kurulumu başlat</string>
     <string name="sync_setup_title">Bulut eşitlemeyi kur</string>
@@ -1549,7 +1549,7 @@
     <string name="sync_sign_in_failed">Oturum açma başarısız</string>
     <string name="sync_sign_in">Oturum aç</string>
     <string name="sync_gdrive_notice_title">Google Drive erişimi</string>
-    <string name="sync_gdrive_notice">Sponka yalnızca kendi eşitlediği notları görebilir. Tarayıcıdan veya Drive uygulamasından Google Drive\'a doğrudan eklediğiniz dosyalar Sponka\'da görünmez.</string>
+    <string name="sync_gdrive_notice">OpenSung Notes yalnızca kendi eşitlediği notları görebilir. Tarayıcıdan veya Drive uygulamasından Google Drive\'a doğrudan eklediğiniz dosyalar OpenSung Notes\'da görünmez.</string>
     <string name="sync_gdrive_hint">n-notes yalnızca kendi oluşturduğu klasör ve dosyaları görebilir, bu nedenle eşitleme klasörünü buradan seçin veya oluşturun.</string>
     <string name="sync_email">E-posta</string>
     <string name="sync_password">Parola</string>
@@ -1653,7 +1653,7 @@
     <string name="working">Çalışılıyor...</string>
     <string name="download">İndir</string>
     <string name="failed_reason">Başarısız: %1$s</string>
-    <string name="update_intro">Daha yeni bir Sponka sürümü için GitHub\'ı kontrol edin.</string>
+    <string name="update_intro">Daha yeni bir OpenSung Notes sürümü için GitHub\'ı kontrol edin.</string>
     <string name="update_check_on_startup">Uygulama başlarken güncellemeleri kontrol et</string>
     <string name="update_check_failed">Güncelleme kontrolü başarısız</string>
     <string name="update_check">Güncellemeleri kontrol et</string>
@@ -1665,11 +1665,11 @@
     <string name="update_view_release">Sürümü görüntüle</string>
     <string name="release_notes">Sürüm notları</string>
     <string name="update_available">Güncelleme mevcut</string>
-    <string name="update_is_out">Sponka %1$s yayınlandı.</string>
+    <string name="update_is_out">OpenSung Notes %1$s yayınlandı.</string>
     <string name="update_later">Sonra</string>
     <string name="update_turn_off">Kapat</string>
-    <string name="update_on_play">Google Play\'de daha yeni bir Sponka sürümü var.</string>
-    <string name="update_ready">Güncelleme hazır. Tamamlamak için Sponka\'yı yeniden başlatın.</string>
+    <string name="update_on_play">Google Play\'de daha yeni bir OpenSung Notes sürümü var.</string>
+    <string name="update_ready">Güncelleme hazır. Tamamlamak için OpenSung Notes\'yı yeniden başlatın.</string>
     <string name="update_restart">Yeniden başlat</string>
     <string name="sync_syncing_progress">%1$s eşitleniyor</string>
     <string name="sync_not_synced_yet">%1$s: henüz eşitlenmedi</string>
@@ -1684,7 +1684,7 @@
     <string name="close">Kapat</string>
     <string name="sync_found_by">%1$s tarafından %2$s tarihinde bulundu</string>
     <string name="about_fork_tagline">Android için el yazısı not ve çizim uygulaması xnotes\'un özelleştirilmiş bir çatalı. Eski adıyla n-notes.</string>
-    <string name="help_make_n_notes_better">Sponka\'yı daha iyi hale getirmeye yardım et</string>
+    <string name="help_make_n_notes_better">OpenSung Notes\'yı daha iyi hale getirmeye yardım et</string>
     <string name="about_team">Ekip</string>
     <string name="about_special_thanks">Özel teşekkürler</string>
     <string name="about_help_docs">Yardım ve belgeler</string>
@@ -1700,9 +1700,9 @@
     <string name="about_role_manager">Proje Yöneticisi</string>
     <string name="about_role_xnotes">xnotes geliştiricisi</string>
     <string name="about_role_tester">Testçi/Sorun Bildirici</string>
-    <string name="ocr_unavailable_fdroid">El yazısı ve matematik tanıma, F-Droid\'in gerekli kütüphanelere izin vermemesi nedeniyle F-Droid sürümünde yoktur. Bunları kullanmak için Sponka\'yı GitHub veya Google Play\'den yükleyin.</string>
-    <string name="ocr_get_github">Sponka\'yı GitHub\'dan edin</string>
-    <string name="ocr_get_play">Sponka\'yı Google Play\'den edin</string>
+    <string name="ocr_unavailable_fdroid">El yazısı ve matematik tanıma, F-Droid\'in gerekli kütüphanelere izin vermemesi nedeniyle F-Droid sürümünde yoktur. Bunları kullanmak için OpenSung Notes\'yı GitHub veya Google Play\'den yükleyin.</string>
+    <string name="ocr_get_github">OpenSung Notes\'yı GitHub\'dan edin</string>
+    <string name="ocr_get_play">OpenSung Notes\'yı Google Play\'den edin</string>
     <string name="ocr_recognizing_handwriting">El yazısı tanınıyor...</string>
     <string name="ocr_handwriting_failed">El yazısı tanıma başarısız: %1$s</string>
     <string name="ocr_no_text">Metin tanınmadı</string>
@@ -1804,9 +1804,9 @@
     <string name="tab_options">Sekme seçenekleri</string>
     <string name="preview_background">Önizleme arka planını değiştir</string>
     <string name="view_show_unsupported">Desteklenmeyen dosyaları göster</string>
-    <string name="pref_show_unsupported">Sponka\'nın açamadığı dosyaları göster</string>
+    <string name="pref_show_unsupported">OpenSung Notes\'nın açamadığı dosyaları göster</string>
     <string name="unsupported_file_title">Desteklenmeyen dosya</string>
-    <string name="unsupported_file_body">%1$s Sponka\'da açılamıyor.</string>
+    <string name="unsupported_file_body">%1$s OpenSung Notes\'da açılamıyor.</string>
     <string name="open_in_split">Bölünmüş ekranda aç</string>
     <string name="close_split">Bölünmüş ekranı kapat</string>
     <string name="unsplit_tab">Bölmeyi ayır</string>

@@ -1484,8 +1484,8 @@
     <string name="sync_once_a_day">하루에 한 번</string>
     <string name="sync_never">안 함</string>
     <string name="sync_both_ways">양방향</string>
-    <string name="sync_direction_up">Sponka에서 %1$s(으)로</string>
-    <string name="sync_direction_down">%1$s에서 Sponka로</string>
+    <string name="sync_direction_up">OpenSung Notes에서 %1$s(으)로</string>
+    <string name="sync_direction_down">%1$s에서 OpenSung Notes로</string>
     <string name="sync_none_off">없음 - 끔</string>
     <string name="sync_start_setup">설정 시작</string>
     <string name="sync_setup_title">클라우드 동기화 설정</string>
@@ -1523,7 +1523,7 @@
     <string name="sync_sign_in_failed">로그인 실패</string>
     <string name="sync_sign_in">로그인</string>
     <string name="sync_gdrive_notice_title">Google Drive 액세스</string>
-    <string name="sync_gdrive_notice">Sponka는 Sponka에서 동기화한 노트만 볼 수 있습니다. 브라우저나 Drive 앱에서 Google Drive에 직접 추가한 파일은 Sponka에 표시되지 않습니다.</string>
+    <string name="sync_gdrive_notice">OpenSung Notes는 OpenSung Notes에서 동기화한 노트만 볼 수 있습니다. 브라우저나 Drive 앱에서 Google Drive에 직접 추가한 파일은 OpenSung Notes에 표시되지 않습니다.</string>
     <string name="sync_gdrive_hint">n-notes는 n-notes에서 만든 폴더와 파일만 볼 수 있으므로 여기에서 동기화 폴더를 선택하거나 만드세요.</string>
     <string name="sync_email">이메일</string>
     <string name="sync_password">비밀번호</string>
@@ -1627,7 +1627,7 @@
     <string name="working">작업 중...</string>
     <string name="download">다운로드</string>
     <string name="failed_reason">실패: %1$s</string>
-    <string name="update_intro">GitHub에서 최신 Sponka 릴리스를 확인합니다.</string>
+    <string name="update_intro">GitHub에서 최신 OpenSung Notes 릴리스를 확인합니다.</string>
     <string name="update_check_on_startup">앱을 시작할 때 업데이트 확인</string>
     <string name="update_check_failed">업데이트 확인 실패</string>
     <string name="update_check">업데이트 확인</string>
@@ -1639,11 +1639,11 @@
     <string name="update_view_release">릴리스 보기</string>
     <string name="release_notes">릴리스 노트</string>
     <string name="update_available">업데이트 있음</string>
-    <string name="update_is_out">Sponka %1$s이(가) 출시되었습니다.</string>
+    <string name="update_is_out">OpenSung Notes %1$s이(가) 출시되었습니다.</string>
     <string name="update_later">나중에</string>
     <string name="update_turn_off">끄기</string>
-    <string name="update_on_play">Google Play에 최신 Sponka가 있습니다.</string>
-    <string name="update_ready">업데이트가 준비되었습니다. 완료하려면 Sponka를 다시 시작하세요.</string>
+    <string name="update_on_play">Google Play에 최신 OpenSung Notes가 있습니다.</string>
+    <string name="update_ready">업데이트가 준비되었습니다. 완료하려면 OpenSung Notes를 다시 시작하세요.</string>
     <string name="update_restart">다시 시작</string>
     <string name="sync_syncing_progress">%1$s 동기화 중</string>
     <string name="sync_not_synced_yet">%1$s: 아직 동기화되지 않음</string>
@@ -1657,7 +1657,7 @@
     <string name="close">닫기</string>
     <string name="sync_found_by">%2$s에 %1$s에서 발견됨</string>
     <string name="about_fork_tagline">Android용 손글씨 노트 및 스케치 앱인 xnotes를 맞춤설정한 포크입니다. 이전 이름은 n-notes입니다.</string>
-    <string name="help_make_n_notes_better">Sponka 개선에 참여하기</string>
+    <string name="help_make_n_notes_better">OpenSung Notes 개선에 참여하기</string>
     <string name="about_team">팀</string>
     <string name="about_special_thanks">도움을 주신 분들</string>
     <string name="about_help_docs">도움말 및 문서</string>
@@ -1673,9 +1673,9 @@
     <string name="about_role_manager">프로젝트 관리자</string>
     <string name="about_role_xnotes">xnotes 제작자</string>
     <string name="about_role_tester">테스터/이슈 제보자</string>
-    <string name="ocr_unavailable_fdroid">F-Droid에서는 필요한 라이브러리를 허용하지 않으므로 F-Droid 버전에는 손글씨 및 수식 인식 기능이 없습니다. 이 기능을 사용하려면 GitHub 또는 Google Play에서 Sponka를 설치하세요.</string>
-    <string name="ocr_get_github">GitHub에서 Sponka 받기</string>
-    <string name="ocr_get_play">Google Play에서 Sponka 받기</string>
+    <string name="ocr_unavailable_fdroid">F-Droid에서는 필요한 라이브러리를 허용하지 않으므로 F-Droid 버전에는 손글씨 및 수식 인식 기능이 없습니다. 이 기능을 사용하려면 GitHub 또는 Google Play에서 OpenSung Notes를 설치하세요.</string>
+    <string name="ocr_get_github">GitHub에서 OpenSung Notes 받기</string>
+    <string name="ocr_get_play">Google Play에서 OpenSung Notes 받기</string>
     <string name="ocr_recognizing_handwriting">손글씨 인식 중...</string>
     <string name="ocr_handwriting_failed">손글씨 인식 실패: %1$s</string>
     <string name="ocr_no_text">인식된 텍스트 없음</string>
@@ -1777,9 +1777,9 @@
     <string name="tab_options">탭 옵션</string>
     <string name="preview_background">미리보기 배경 전환</string>
     <string name="view_show_unsupported">지원되지 않는 파일 표시</string>
-    <string name="pref_show_unsupported">Sponka에서 열 수 없는 파일 표시</string>
+    <string name="pref_show_unsupported">OpenSung Notes에서 열 수 없는 파일 표시</string>
     <string name="unsupported_file_title">지원되지 않는 파일</string>
-    <string name="unsupported_file_body">%1$s은(는) Sponka에서 열 수 없습니다.</string>
+    <string name="unsupported_file_body">%1$s은(는) OpenSung Notes에서 열 수 없습니다.</string>
     <string name="open_in_split">분할 화면으로 열기</string>
     <string name="close_split">분할 화면 닫기</string>
     <string name="unsplit_tab">분할 해제</string>

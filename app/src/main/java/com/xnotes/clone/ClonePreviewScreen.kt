@@ -3,7 +3,7 @@ package com.xnotes.clone
 import androidx.compose.runtime.Composable
 import com.xnotes.ui.Editor
 
-/** The opt-in preview dispatcher. The original activity never calls this composable. */
+/** OpenSung Notes home/editor dispatcher used by the main activity. */
 @Composable
 fun ClonePreviewScreen(
     editor: Editor,
