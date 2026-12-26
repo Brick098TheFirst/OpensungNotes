@@ -149,6 +149,8 @@ fun Toolbar(
                 ClosePaneButton(it)
                 BarEndGap()
             }
+            NoteSettingsButton(editor, fullscreen, onToggleFullscreen, onImportTemplate)
+            BarEndGap()
         },
     ) {
         // The bar is driven by the user-customisable layout; separators sit between non-empty
@@ -159,8 +161,6 @@ fun Toolbar(
                 Item(entry.item)
             }
         }
-        if (editor.toolbarLayout.visibleSections.isNotEmpty()) Separator()
-        NoteSettingsButton(editor, fullscreen, onToggleFullscreen, onImportTemplate)
     }
 }
 
@@ -229,6 +229,12 @@ private fun ToolbarItemView(
         ToolbarItem.PENCILCASE ->
             PencilcaseButton(editor)
 
+        ToolbarItem.LASER -> ToolbarIcon(
+            XnotesIcons.laserPointer,
+            stringResource(R.string.tool_laser_pointer),
+            active = LaserPointer.enabled,
+        ) { LaserPointer.toggle() }
+
         ToolbarItem.COLORS -> editor.toolbarColors.take(editor.toolbarColorCount).forEachIndexed { i, color ->
             Box {
                 Swatch(
@@ -265,6 +271,7 @@ private fun ToolButton(
             hint = if (armed && configurable) stringResource(R.string.tip_tap_for_settings) else null,
             shortcut = PAGED_TOOL_KEYS[tool],
         ) {
+            LaserPointer.disable()
             if (armed && configurable) {
                 setConfigForTool(tool)
             } else {

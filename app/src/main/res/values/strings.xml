@@ -12,6 +12,8 @@
     <string name="tool_eraser">Eraser</string>
     <string name="tool_pan">Pan</string>
     <string name="tool_select">Select</string>
+    <string name="tool_laser_pointer">Laser pointer</string>
+    <string name="laser_pointer_hint">Laser pointer on — touch the note to point. Tap the laser icon to turn off.</string>
     <string name="tool_lasso">Lasso</string>
     <string name="tool_screenshot">Screenshot</string>
     <string name="tool_wand">Disappearing ink</string>

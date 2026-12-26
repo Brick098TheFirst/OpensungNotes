@@ -58,6 +58,7 @@ object Eyedropper {
     internal var sampled by mutableStateOf<Rgba?>(null)
 
     fun arm(onPick: (Rgba) -> Unit) {
+        LaserPointer.disable()
         finger = null
         sampled = null
         target = onPick

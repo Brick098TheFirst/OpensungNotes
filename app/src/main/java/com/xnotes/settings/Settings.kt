@@ -71,7 +71,7 @@ data class Settings(
     /** The toolbar swatches while the app is dark, and while it is light; slot for slot partners. */
     val toolbarColorsDark: List<Rgba> = InkPalette.dark,
     val toolbarColorsLight: List<Rgba> = InkPalette.light,
-    val toolbarColorCount: Int = 5,
+    val toolbarColorCount: Int = 4,
     val toolbarLayout: ToolbarLayout = ToolbarLayout.DEFAULT,
     /** The infinite canvas's own bar. A separate layout because the two hold different items. */
     val canvasToolbarLayout: ToolbarLayout = ToolbarLayout.CANVAS_DEFAULT,
@@ -245,6 +245,10 @@ data class Settings(
 
             val (darkColors, lightColors) = toolbarColors(o)
             val (viewLight, viewDark) = viewDefaults(o)
+            val noteLayoutJson = o.optJSONObject("toolbar_layout")
+            val noteLayout = toolbarLayout(noteLayoutJson)
+            val legacyNoteLayout = noteLayoutJson != null && ToolbarLayout.isLegacyDefault(rawToolbarLayout(noteLayoutJson))
+            val storedColorCount = o.optInt("toolbar_color_count", 4)
 
             return Settings(
                 viewDefaultsLight = viewLight,
@@ -256,8 +260,8 @@ data class Settings(
                 shapeConfig = shape,
                 toolbarColorsDark = darkColors,
                 toolbarColorsLight = lightColors,
-                toolbarColorCount = o.optInt("toolbar_color_count", 5).coerceIn(1, InkPalette.MAX_SWATCHES),
-                toolbarLayout = toolbarLayout(o.optJSONObject("toolbar_layout")),
+                toolbarColorCount = if (legacyNoteLayout && storedColorCount == 5) 4 else storedColorCount.coerceIn(1, InkPalette.MAX_SWATCHES),
+                toolbarLayout = noteLayout,
                 canvasToolbarLayout = toolbarLayout(
                     o.optJSONObject("canvas_toolbar_layout"),
                     ToolbarLayout.CANVAS_ITEMS,
@@ -788,13 +792,9 @@ data class Settings(
             return SelectionBarLayout.fromRaw(raw)
         }
 
-        private fun toolbarLayout(
-            o: JSONObject?,
-            among: Set<com.xnotes.core.tools.ToolbarItem> = ToolbarLayout.NOTE_ITEMS,
-            fallback: ToolbarLayout = ToolbarLayout.DEFAULT,
-        ): ToolbarLayout {
-            if (o == null) return fallback
-            val secArr = o.optJSONArray("sections") ?: return fallback
+        private fun rawToolbarLayout(o: JSONObject?): List<List<Pair<String, Boolean>>> {
+            if (o == null) return emptyList()
+            val secArr = o.optJSONArray("sections") ?: return emptyList()
             val raw = ArrayList<List<Pair<String, Boolean>>>()
             for (i in 0 until secArr.length()) {
                 val entryArr = secArr.optJSONArray(i) ?: continue
@@ -805,7 +805,13 @@ data class Settings(
                 }
                 raw.add(entries)
             }
-            return ToolbarLayout.fromRaw(raw, among, fallback)
+            return raw
         }
+
+        private fun toolbarLayout(
+            o: JSONObject?,
+            among: Set<com.xnotes.core.tools.ToolbarItem> = ToolbarLayout.NOTE_ITEMS,
+            fallback: ToolbarLayout = ToolbarLayout.DEFAULT,
+        ): ToolbarLayout = ToolbarLayout.fromRaw(rawToolbarLayout(o), among, fallback)
     }
 }

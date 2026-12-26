@@ -7,6 +7,7 @@ import com.xnotes.core.tools.InkPalette
 import com.xnotes.core.tools.SelectKind as K
 import com.xnotes.core.tools.Tool
 import com.xnotes.core.tools.ToolbarLayout
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -21,7 +22,7 @@ class SettingsTest {
         val s = Settings.fromJson(JSONObject())
         assertEquals(InkPalette.dark, s.toolbarColorsDark)
         assertEquals(InkPalette.light, s.toolbarColorsLight)
-        assertEquals(5, s.toolbarColorCount)
+        assertEquals(4, s.toolbarColorCount)
         assertEquals(0, s.activeColor)
         assertEquals(1.0, s.renderScale, 1e-9)
         assertFalse(s.sidebarVisible)
@@ -428,8 +429,8 @@ class SettingsTest {
         assertEquals(InkPalette.dark.size, InkPalette.light.size)
     }
 
-    @Test fun toolbarColorCountDefaultsToFive() {
-        assertEquals(5, Settings.fromJson(JSONObject()).toolbarColorCount)
+    @Test fun toolbarColorCountDefaultsToFour() {
+        assertEquals(4, Settings.fromJson(JSONObject()).toolbarColorCount)
     }
 
     @Test fun toolbarColorCountRoundTripsAndClamps() {
@@ -555,6 +556,20 @@ class SettingsTest {
         val custom = ToolbarLayout.DEFAULT.toggleVisible(2, 0).addSection()
         val back = Settings.fromJson(Settings(toolbarLayout = custom).toJson())
         assertEquals(custom, back.toolbarLayout)
+    }
+
+    @Test fun legacyToolbarAlsoMigratesTheOldFiveSwatchDefault() {
+        val visible = listOf(
+            "home", "sidebar", "pen", "highlighter", "eraser", "pan", "pencilcase", "select",
+            "insert_space", "screenshot", "wand", "tape", "shape", "ruler", "text", "text_box",
+            "markup", "image", "table", "colors", "undo", "redo", "search",
+        )
+        val entries = JSONArray()
+        visible.forEach { entries.put(JSONObject().put("id", it).put("visible", true)) }
+        val layout = JSONObject().put("sections", JSONArray().put(entries))
+        val back = Settings.fromJson(JSONObject().put("toolbar_layout", layout).put("toolbar_color_count", 5))
+        assertEquals(ToolbarLayout.DEFAULT, back.toolbarLayout)
+        assertEquals(4, back.toolbarColorCount)
     }
 
     @Test fun tapGesturesDefaultToNone() {

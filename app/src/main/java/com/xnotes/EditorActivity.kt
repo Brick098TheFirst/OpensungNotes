@@ -240,6 +240,9 @@ class EditorActivity : ComponentActivity() {
                 if (pendingImport.isNotEmpty() || pendingPreview != null) opensungUi = false
             }
             LaunchedEffect(ed.fullscreen) { applyFullscreen(ed.fullscreen) }
+            LaunchedEffect(ed.noteOpen, opensungUi) {
+                if (!ed.noteOpen || opensungUi) com.xnotes.ui.LaserPointer.disable()
+            }
             KeepScreenOn(ed, userActiveAt)
             // Re-arm the periodic cloud sync to match the saved preferences.
             LaunchedEffect(Unit) { SyncManager.reschedule(context) }
@@ -2333,6 +2336,7 @@ private fun EditorPane(
                         canvas.editingField?.let { field ->
                             com.xnotes.ui.TextEditorOverlay(canvas, field)
                         }
+                        com.xnotes.ui.LaserPointerOverlay(showHint = focused)
                         floatingBar()
                         com.xnotes.ui.SelectionMenu(
                             canvas,
@@ -2428,6 +2432,7 @@ private fun EditorPane(
                             editor.editingField?.let { field ->
                                 com.xnotes.ui.TextEditorOverlay(editor, field)
                             }
+                            com.xnotes.ui.LaserPointerOverlay(showHint = focused)
                             floatingBar()
                             com.xnotes.ui.SelectionMenu(
                                 editor,

@@ -14,27 +14,25 @@ class ToolbarLayoutTest {
 
     @Test fun defaultMirrorsToolbarGrouping() {
         val d = ToolbarLayout.DEFAULT
-        assertEquals(10, d.sections.size)
-        assertEquals(listOf(ToolbarItem.HOME), d.sections[0].entries.map { it.item })
+        assertEquals(4, d.sections.size)
+        assertEquals(
+            listOf(ToolbarItem.TEXT, ToolbarItem.PEN, ToolbarItem.HIGHLIGHTER, ToolbarItem.ERASER, ToolbarItem.SELECT),
+            d.sections[0].entries.map { it.item },
+        )
+        assertEquals(
+            listOf(ToolbarItem.COLORS, ToolbarItem.SHAPE, ToolbarItem.UNDO, ToolbarItem.REDO, ToolbarItem.LASER),
+            d.sections[1].entries.map { it.item },
+        )
+        assertEquals(listOf(ToolbarItem.IMAGE), d.sections[2].entries.map { it.item })
+        assertTrue(d.sections[3].entries.none { it.visible })
         assertEquals(
             listOf(
-                ToolbarItem.PEN, ToolbarItem.HIGHLIGHTER, ToolbarItem.ERASER,
+                listOf(ToolbarItem.TEXT, ToolbarItem.PEN, ToolbarItem.HIGHLIGHTER, ToolbarItem.ERASER, ToolbarItem.SELECT),
+                listOf(ToolbarItem.COLORS, ToolbarItem.SHAPE, ToolbarItem.UNDO, ToolbarItem.REDO, ToolbarItem.LASER),
+                listOf(ToolbarItem.IMAGE),
             ),
-            d.sections[2].entries.map { it.item },
+            d.visibleSections.map { section -> section.entries.filter { it.visible }.map { it.item } },
         )
-        assertEquals(
-            listOf(ToolbarItem.PAN, ToolbarItem.PENCILCASE, ToolbarItem.SELECT, ToolbarItem.INSERT_SPACE, ToolbarItem.SCREENSHOT),
-            d.sections[3].entries.map { it.item },
-        )
-        assertEquals(
-            listOf(ToolbarItem.WAND, ToolbarItem.TAPE, ToolbarItem.SHAPE, ToolbarItem.RULER, ToolbarItem.TEXT, ToolbarItem.TEXT_BOX, ToolbarItem.MARKUP),
-            d.sections[4].entries.map { it.item },
-        )
-        assertEquals(listOf(ToolbarItem.UNDO, ToolbarItem.REDO), d.sections[7].entries.map { it.item })
-        assertEquals(listOf(ToolbarItem.SEARCH, ToolbarItem.ADD_PAGE, ToolbarItem.READER, ToolbarItem.MARGINS, ToolbarItem.VIEW), d.sections[8].entries.map { it.item })
-        assertEquals(listOf(true, false, true, false, false), d.sections[8].entries.map { it.visible })
-        assertEquals(listOf(ToolbarItem.TIMER, ToolbarItem.POMODORO, ToolbarItem.STOPWATCH, ToolbarItem.CAST), d.sections[9].entries.map { it.item })
-        assertTrue(d.sections[9].entries.none { it.visible })
     }
 
     @Test fun defaultContainsEveryItemOnce() {
@@ -45,6 +43,15 @@ class ToolbarLayoutTest {
 
     @Test fun defaultRoundTripsThroughRaw() {
         assertEquals(ToolbarLayout.DEFAULT, ToolbarLayout.fromRaw(ToolbarLayout.DEFAULT.toRaw()))
+    }
+
+    @Test fun theExactLegacyDefaultMigratesToTheRequestedBar() {
+        val legacyVisible = listOf(
+            "home", "sidebar", "pen", "highlighter", "eraser", "pan", "pencilcase", "select",
+            "insert_space", "screenshot", "wand", "tape", "shape", "ruler", "text", "text_box",
+            "markup", "image", "table", "colors", "undo", "redo", "search",
+        )
+        assertEquals(ToolbarLayout.DEFAULT, ToolbarLayout.fromRaw(listOf(legacyVisible.map { it to true })))
     }
 
     @Test fun emptyRawYieldsDefault() {
@@ -280,8 +287,8 @@ class ToolbarLayoutTest {
     }
 
     @Test fun addPageJoinsHiddenAfterSearch() {
-        val d = ToolbarLayout.DEFAULT.sections[8].entries
-        assertEquals(ToolbarEntry(ToolbarItem.ADD_PAGE, visible = false), d[1])
+        val d = ToolbarLayout.DEFAULT.sections.flatMap { it.entries }
+        assertEquals(ToolbarEntry(ToolbarItem.ADD_PAGE, visible = false), d.first { it.item == ToolbarItem.ADD_PAGE })
         val stored = ToolbarLayout.fromRaw(listOf(listOf("search" to true, "colors" to true)))
         assertEquals(ToolbarEntry(ToolbarItem.ADD_PAGE, visible = false), stored.sections[0].entries[1])
     }

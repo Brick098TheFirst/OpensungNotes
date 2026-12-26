@@ -486,6 +486,7 @@ private fun itemIcon(item: ToolbarItem): ImageVector = when (item) {
     ToolbarItem.CAST -> XnotesIcons.cast
     ToolbarItem.COLORS -> XnotesIcons.more
     ToolbarItem.PENCILCASE -> Icons.Outlined.DesignServices
+    ToolbarItem.LASER -> XnotesIcons.laserPointer
 }
 
 /** Drag state of the toolbar customizer, shared by every screen that shows it. Hosts keep one with remember, draw [Ghost] at their root and run [edgeScrollDelta] while [active]. */
