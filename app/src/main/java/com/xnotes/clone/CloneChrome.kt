@@ -94,7 +94,6 @@ internal fun CloneSymbol(
         textAlign = TextAlign.Center,
         maxLines = 1,
         softWrap = false,
-        includeFontPadding = false,
     )
 }
 
