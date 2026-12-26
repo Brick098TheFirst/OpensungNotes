@@ -1,0 +1,117 @@
+# Build a debug APK, open a PR from the branch this workflow was dispatched from,
+# and optionally merge it after approval.
+#
+# Prerequisite: commit and push the current branch (including this workflow) first.
+# Run this workflow from Actions -> Run workflow while that branch is selected.
+# The merge job uses the "Merge approval" environment; configure required reviewers
+# there if you want a human approval gate. Set merge=false to only build and open the PR.
+
+name: Build APK + PR + merge
+
+on:
+  workflow_dispatch:
+    inputs:
+      merge:
+        description: "Merge the PR after the APK build (uses Merge approval)"
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: apk-pr-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    outputs:
+      pr_number: ${{ steps.pr.outputs.number }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v5
+
+      - name: Install NDK, CMake and ccache
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.0.12077973" "cmake;3.22.1" >/dev/null
+          command -v ccache >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq ccache; }
+
+      - name: Test and build GitHub debug APK
+        run: ./gradlew -Dorg.gradle.jvmargs=-Xmx6g -Pkotlin.daemon.jvmargs=-Xmx4g --no-parallel testGithubDebugUnitTest assembleGithubDebug
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sponka-debug-apk
+          path: app/build/outputs/apk/github/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Create or reuse the PR
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BRANCH_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [ "$BRANCH_NAME" = "master" ]; then
+            echo "Run this workflow from a feature branch, not master."
+            exit 1
+          fi
+          if ! git ls-remote --exit-code --heads origin "refs/heads/$BRANCH_NAME" >/dev/null; then
+            echo "Push $BRANCH_NAME to origin before running this workflow."
+            exit 1
+          fi
+
+          number=$(gh pr list --state open --head "$BRANCH_NAME" --base master --json number --jq '.[0].number // empty')
+          if [ -z "$number" ]; then
+            gh pr create \
+              --base master \
+              --head "$BRANCH_NAME" \
+              --title "APK build: $BRANCH_NAME" \
+              --body "Builds and uploads the GitHub debug APK. Artifact: sponka-debug-apk from run $GITHUB_RUN_ID."
+            number=$(gh pr list --state open --head "$BRANCH_NAME" --base master --json number --jq '.[0].number // empty')
+          fi
+          if [[ ! "$number" =~ ^[0-9]+$ ]]; then
+            echo "Could not determine the PR number."
+            exit 1
+          fi
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+          gh pr view "$number" --json url --jq .url
+
+  merge_pr:
+    needs: build
+    if: inputs.merge
+    runs-on: ubuntu-latest
+    environment: Merge approval
+    steps:
+      - name: Verify the merging actor
+        env:
+          ACTOR: ${{ github.triggering_actor }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          if [ "$ACTOR" != "$OWNER" ]; then
+            echo "Only $OWNER can merge this PR."
+            exit 1
+          fi
+
+      # Keep this as the final command: an explicit PR number and no --auto.
+      - name: Merge the approved PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ needs.build.outputs.pr_number }}
+        run: gh pr merge "$PR_NUMBER" --merge
