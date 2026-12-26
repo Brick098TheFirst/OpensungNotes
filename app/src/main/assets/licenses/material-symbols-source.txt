@@ -1,0 +1,14 @@
+Material Symbols Rounded (preview icon subset)
+
+Source repository: https://github.com/google/material-design-icons
+Font: variablefont/MaterialSymbolsRounded[FILL,GRAD,opsz,wght].ttf
+Codepoints: variablefont/MaterialSymbolsRounded[FILL,GRAD,opsz,wght].codepoints
+Official variable-font Git blob: ff99804f914a1db645bcf066dafa9449d9196f8d
+Subset SHA-256: c3e88ce72fef69122f5262a0568527c4118bdc5a9e1ddf074e398459440c3921
+License: Apache License 2.0; see material-symbols-apache-2.0.txt.
+
+The bundled app/src/main/res/font/material_symbols_rounded.ttf is a static,
+subset build of that font (weight 400, fill 0, gradient 0, optical size 24)
+containing only the codepoints listed in CloneSymbols.kt. It is bundled so the
+preview does not download fonts at runtime. No Samsung font or Samsung
+trademarked asset is included.

@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Experimental preview strings are intentionally English-only until the UI is approved. -->
+    <string name="clone_preview_app_name" translatable="false">Sponka Notes Preview</string>
+    <string name="clone_preview_badge" translatable="false">PREVIEW · UNVERIFIED</string>
+    <string name="clone_preview_disclaimer" translatable="false">Samsung-inspired layout study. Device metrics and behavior are assumptions, not parity claims.</string>
+    <string name="clone_vendor_excluded" translatable="false">Samsung AI, account, cloud and collaboration features are excluded from this preview.</string>
+    <string name="clone_preview_only" translatable="false">UNVERIFIED — not implemented in this preview</string>
+    <string name="clone_folders" translatable="false">Folders</string>
+    <string name="clone_all_notes" translatable="false">All notes</string>
+    <string name="clone_folder_count" translatable="false">%1$d folders · %2$d notes</string>
+    <string name="clone_search" translatable="false">Search</string>
+    <string name="clone_search_hint" translatable="false">Search note names</string>
+    <string name="clone_no_search_results" translatable="false">No matching notes</string>
+    <string name="clone_sort_title" translatable="false">Title</string>
+    <string name="clone_sort_modified" translatable="false">Modified</string>
+    <string name="clone_sort_created" translatable="false">Created</string>
+    <string name="clone_sort_size" translatable="false">Size</string>
+    <string name="clone_ascending" translatable="false">Ascending</string>
+    <string name="clone_descending" translatable="false">Descending</string>
+    <string name="clone_new_note" translatable="false">New note</string>
+    <string name="clone_new_folder" translatable="false">New folder</string>
+    <string name="clone_import_pdf" translatable="false">Import PDF</string>
+    <string name="clone_choose_folder" translatable="false">Choose folder</string>
+    <string name="clone_use_app_storage" translatable="false">Use app storage</string>
+    <string name="clone_no_notes" translatable="false">No notes yet</string>
+    <string name="clone_no_notes_hint" translatable="false">Create a note or choose a folder to begin.</string>
+    <string name="clone_open_original" translatable="false">Open original Sponka UI</string>
+    <string name="clone_close" translatable="false">Close</string>
+    <string name="clone_back" translatable="false">Back</string>
+    <string name="clone_pages" translatable="false">Pages</string>
+    <string name="clone_page_count" translatable="false">%1$d of %2$d</string>
+    <string name="clone_add_page" translatable="false">Add page</string>
+    <string name="clone_delete_page" translatable="false">Delete page</string>
+    <string name="clone_save" translatable="false">Save</string>
+    <string name="clone_save_as" translatable="false">Save as</string>
+    <string name="clone_share" translatable="false">Share</string>
+    <string name="clone_read_only" translatable="false">Read-only</string>
+    <string name="clone_edit" translatable="false">Edit</string>
+    <string name="clone_pen" translatable="false">Pen</string>
+    <string name="clone_eraser" translatable="false">Eraser</string>
+    <string name="clone_highlighter" translatable="false">Highlighter</string>
+    <string name="clone_select" translatable="false">Select</string>
+    <string name="clone_lasso" translatable="false">Lasso select</string>
+    <string name="clone_text" translatable="false">Text</string>
+    <string name="clone_text_box" translatable="false">Text box</string>
+    <string name="clone_font_size" translatable="false">Text size</string>
+    <string name="clone_undo" translatable="false">Undo</string>
+    <string name="clone_redo" translatable="false">Redo</string>
+    <string name="clone_paste" translatable="false">Paste</string>
+    <string name="clone_attach_image" translatable="false">Attach image</string>
+    <string name="clone_more" translatable="false">More</string>
+    <string name="clone_rename" translatable="false">Rename</string>
+    <string name="clone_delete" translatable="false">Delete</string>
+    <string name="clone_delete_confirm" translatable="false">Delete this item?</string>
+    <string name="clone_cancel" translatable="false">Cancel</string>
+    <string name="clone_deleted" translatable="false">Deleted</string>
+    <string name="clone_saved" translatable="false">Saved</string>
+    <string name="clone_save_failed" translatable="false">Could not save</string>
+    <string name="clone_open_failed" translatable="false">Could not open this item</string>
+    <string name="clone_import_failed" translatable="false">Could not import this file</string>
+    <string name="clone_created" translatable="false">Created</string>
+    <string name="clone_folder_created" translatable="false">Folder created</string>
+    <string name="clone_storage_picker" translatable="false">Choose a notes folder</string>
+    <string name="clone_pdf_picker" translatable="false">Choose PDF files</string>
+    <string name="clone_image_picker" translatable="false">Choose images</string>
+    <string name="clone_search_results" translatable="false">Search results</string>
+    <string name="clone_page_panel" translatable="false">Page controls</string>
+    <string name="clone_prev_page" translatable="false">Previous page</string>
+    <string name="clone_next_page" translatable="false">Next page</string>
+    <string name="clone_fit_page" translatable="false">Fit page</string>
+    <string name="clone_fit_width" translatable="false">Fit width</string>
+    <string name="clone_fullscreen" translatable="false">Full screen</string>
+    <string name="clone_original_hint" translatable="false">The original editor remains available from this menu.</string>
+    <string name="clone_untitled_note" translatable="false">Untitled note</string>
+    <string name="clone_untitled_folder" translatable="false">Untitled folder</string>
+</resources>
