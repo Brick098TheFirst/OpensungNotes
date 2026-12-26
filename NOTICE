@@ -1,0 +1,26 @@
+Samsung Notes structural-clone research
+Copyright (c) 2026 the OpensungNotes contributors
+
+This repository is licensed under the MIT License. See LICENSE for the full
+license text and its existing copyright notices.
+
+This NOTICE records third-party references and research provenance only.
+No Samsung assets, extracted drawables, Samsung fonts, sounds, or
+decompiled code are bundled by this change. Research screenshots are
+cited from their original sources and are not incorporated into
+application assets.
+
+A static subset of Google Material Symbols Rounded is bundled at
+app/src/main/res/font/material_symbols_rounded.ttf under the Apache
+License 2.0. Its license and source/provenance notes are in
+app/src/main/assets/licenses/. No Samsung font or trademarked asset is
+included.
+
+Samsung Notes, Galaxy Store, One UI, Material You, and Samsung-related
+names and marks belong to their respective owners. Any future OFL font
+must include its OFL license.
+
+The Samsung Notes research in docs/ is based on the public sources listed
+in docs/SOURCES.md. Those sources remain subject to their own terms and
+copyrights. This project does not claim affiliation with or endorsement
+by Samsung Electronics Co., Ltd.

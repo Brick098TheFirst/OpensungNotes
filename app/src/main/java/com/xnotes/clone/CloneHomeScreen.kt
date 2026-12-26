@@ -1,0 +1,833 @@
+package com.xnotes.clone
+
+import android.content.Intent
+import android.net.Uri
+import android.provider.DocumentsContract
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
+import com.xnotes.R
+import com.xnotes.core.util.DocumentKind
+import com.xnotes.settings.ExplorerSortKey
+import com.xnotes.ui.BrowseEntry
+import com.xnotes.ui.Editor
+import com.xnotes.ui.rememberThumb
+import com.xnotes.ui.theme.toComposeColor
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+
+private data class CloneFolderLocation(val id: String, val name: String)
+private data class CloneHomeData(
+    val entries: List<BrowseEntry>,
+    val folders: Int,
+    val notes: Int,
+    val folderCounts: Map<String, Int>,
+)
+private enum class CloneNameKind { NOTE, FOLDER, RENAME }
+private data class CloneNameRequest(
+    val kind: CloneNameKind,
+    val entry: BrowseEntry? = null,
+    val initial: String = "",
+)
+
+/**
+ * Home surface for the provisional preview. All file operations use the existing Editor APIs.
+ * Every dp/sp/radius value here is ASSUMPTION/UNVERIFIED, not a measured Samsung metric.
+ */
+@Composable
+internal fun CloneHomeScreen(
+    editor: Editor,
+    tokens: CloneTokens,
+    onExit: () -> Unit,
+    onOpenOriginal: () -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val root = editor.browseRoot
+    var locations by remember(root) { mutableStateOf<List<CloneFolderLocation>>(emptyList()) }
+    var refreshKey by remember(root) { mutableIntStateOf(0) }
+    var query by remember(root) { mutableStateOf("") }
+    var searchOpen by remember(root) { mutableStateOf(false) }
+    var drawerOpen by remember { mutableStateOf(false) }
+    var createOpen by remember { mutableStateOf(false) }
+    var overflowOpen by remember { mutableStateOf(false) }
+    var nameRequest by remember { mutableStateOf<CloneNameRequest?>(null) }
+    var deleteRequest by remember { mutableStateOf<BrowseEntry?>(null) }
+    var menuEntry by remember { mutableStateOf<BrowseEntry?>(null) }
+    var message by remember { mutableStateOf<String?>(null) }
+    var showInfo by remember { mutableStateOf(false) }
+
+    val currentId = locations.lastOrNull()?.id ?: root?.let {
+        runCatching { editor.browseRootDocId(it) }.getOrNull()
+    }
+    val data = produceState<CloneHomeData?>(null, root, currentId, refreshKey, editor.treeVersion, query) {
+        value = withContext(Dispatchers.IO) {
+            if (root == null || currentId == null) return@withContext null
+            val entries = if (query.isBlank()) {
+                editor.browseChildren(root, currentId)
+            } else {
+                editor.searchNotes(root, editor.browseRootDocId(root), query)
+            }
+            val folderCounts = entries.filter { it.isDir }.associate { folder ->
+                folder.documentUri to editor.folderItemCount(root, folder)
+            }
+            CloneHomeData(
+                entries = entries,
+                folders = entries.count { it.isDir },
+                notes = entries.count { !it.isDir },
+                folderCounts = folderCounts,
+            )
+        }
+    }
+
+    fun reload() {
+        editor.relistTree()
+        refreshKey++
+    }
+
+    suspend fun openStored(uri: String, name: String? = null) {
+        try {
+            if (DocumentKind.ofName(name.orEmpty()) == DocumentKind.CANVAS ||
+                (name == null && uri.endsWith(".xcanvas", ignoreCase = true))
+            ) {
+                editor.openCanvasAsync(uri, name)
+            } else {
+                editor.openAsync(uri, name)
+            }
+        } catch (_: Exception) {
+            message = context.getString(R.string.clone_open_failed)
+        }
+    }
+
+    fun openEntry(entry: BrowseEntry) {
+        menuEntry = null
+        if (entry.isDir) {
+            val id = runCatching { editor.browseDocId(entry.documentUri) }.getOrNull() ?: return
+            locations = locations + CloneFolderLocation(id, entry.name)
+            query = ""
+            reload()
+            return
+        }
+        if (!DocumentKind.isDocument(entry.name)) {
+            message = context.getString(R.string.clone_open_failed)
+            return
+        }
+        scope.launch { openStored(entry.documentUri, entry.name) }
+    }
+
+    fun requestName(kind: CloneNameKind, entry: BrowseEntry? = null) {
+        createOpen = false
+        overflowOpen = false
+        val initial = entry?.let {
+            if (it.isDir) it.name else DocumentKind.stripSuffix(it.name)
+        }.orEmpty()
+        nameRequest = CloneNameRequest(kind = kind, entry = entry, initial = initial)
+    }
+
+    fun submitName(raw: String) {
+        val request = nameRequest ?: return
+        val name = raw.trim()
+        if (request.kind == CloneNameKind.FOLDER && name.isEmpty()) return
+        nameRequest = null
+        val rootNow = root ?: return
+        val parent = currentId ?: return
+        scope.launch {
+            when (request.kind) {
+                CloneNameKind.NOTE -> {
+                    val uri = withContext(Dispatchers.IO) {
+                        runCatching { editor.createBlankNoteFile(rootNow, parent, name) }.getOrNull()
+                    }
+                    if (uri == null) {
+                        message = context.getString(R.string.clone_save_failed)
+                    } else {
+                        reload()
+                        openStored(uri)
+                    }
+                }
+                CloneNameKind.FOLDER -> {
+                    val ok = withContext(Dispatchers.IO) {
+                        runCatching { editor.createFolder(rootNow, parent, name) }.getOrDefault(false)
+                    }
+                    message = context.getString(if (ok) R.string.clone_folder_created else R.string.clone_save_failed)
+                    reload()
+                }
+                CloneNameKind.RENAME -> {
+                    val entry = request.entry ?: return@launch
+                    val kind = DocumentKind.ofName(entry.name)
+                    val renamed = if (entry.isDir || kind == null) name else {
+                        DocumentKind.withSuffix(DocumentKind.stripSuffix(name), kind)
+                    }
+                    val ok = withContext(Dispatchers.IO) {
+                        runCatching { editor.renameDocument(entry.documentUri, renamed) }.getOrDefault(false)
+                    }
+                    message = context.getString(if (ok) R.string.clone_saved else R.string.clone_save_failed)
+                    reload()
+                }
+            }
+        }
+    }
+
+    val pickRoot = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                )
+            }
+            editor.updateBrowseRoot(uri.toString())
+            locations = emptyList()
+            query = ""
+            reload()
+        }
+    }
+
+    val pdfPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isEmpty()) return@rememberLauncherForActivityResult
+        val rootNow = root ?: return@rememberLauncherForActivityResult
+        val parent = currentId ?: return@rememberLauncherForActivityResult
+        scope.launch {
+            var imported = 0
+            withContext(Dispatchers.IO) {
+                for (uri in uris) {
+                    val temp = File.createTempFile("clone-pdf-", ".pdf", context.cacheDir)
+                    try {
+                        val copied = context.contentResolver.openInputStream(uri)?.use { input ->
+                            temp.outputStream().use { output -> input.copyTo(output) }
+                        } != null
+                        if (copied) {
+                            val name = cloneDisplayName(context, uri)
+                            val made = runCatching {
+                                editor.createPdfNoteFile(
+                                    rootNow,
+                                    parent,
+                                    DocumentKind.stripSuffix(name),
+                                    temp,
+                                )
+                            }.getOrNull()
+                            if (made != null) imported++
+                        }
+                    } catch (_: Exception) {
+                        // Try the next picked file; the message below reports the batch result.
+                    } finally {
+                        temp.delete()
+                    }
+                }
+            }
+            reload()
+            message = context.getString(if (imported > 0) R.string.clone_created else R.string.clone_import_failed)
+        }
+    }
+
+    BackHandler {
+        when {
+            nameRequest != null -> nameRequest = null
+            deleteRequest != null -> deleteRequest = null
+            drawerOpen -> drawerOpen = false
+            createOpen -> createOpen = false
+            overflowOpen -> overflowOpen = false
+            searchOpen -> { searchOpen = false; query = "" }
+            locations.isNotEmpty() -> locations = locations.dropLast(1)
+            else -> onExit()
+        }
+    }
+    LaunchedEffect(message) {
+        if (message != null) {
+            delay(2600)
+            message = null
+        }
+    }
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(tokens.home)
+            .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.systemBars),
+    ) {
+        if (root == null) {
+            CloneStorageEmpty(
+                tokens = tokens,
+                onPick = { pickRoot.launch(null) },
+                appStorage = {
+                    editor.useInternalStorage()
+                    locations = emptyList()
+                    reload()
+                },
+            )
+        } else {
+            CloneHomeBody(
+                editor = editor,
+                tokens = tokens,
+                data = data.value,
+                locations = locations,
+                query = query,
+                searchOpen = searchOpen,
+                onQuery = { query = it },
+                onSearch = {
+                    if (searchOpen) query = ""
+                    searchOpen = !searchOpen
+                },
+                onMenu = { drawerOpen = true },
+                onPdf = { pdfPicker.launch(arrayOf("application/pdf")) },
+                onOverflow = { overflowOpen = true },
+                overflowOpen = overflowOpen,
+                onOverflowDismiss = { overflowOpen = false },
+                onOpenEntry = ::openEntry,
+                onRename = { requestName(CloneNameKind.RENAME, it) },
+                onDelete = { deleteRequest = it },
+                onSort = { key, descending ->
+                    editor.setView(null, editor.explorerView.copy(sortKey = key, descending = descending))
+                    reload()
+                },
+                onNewNote = { requestName(CloneNameKind.NOTE) },
+                onNewFolder = { requestName(CloneNameKind.FOLDER) },
+                onImportPdf = { pdfPicker.launch(arrayOf("application/pdf")) },
+                onCreateOpen = { createOpen = it },
+                createOpen = createOpen,
+                onOpenOriginal = onOpenOriginal,
+                onInfo = { showInfo = true },
+                onHome = {
+                    locations = emptyList()
+                    query = ""
+                    reload()
+                },
+                menuEntry = menuEntry,
+                onMenuEntry = { menuEntry = it },
+            )
+        }
+
+        if (drawerOpen) {
+            CloneHomeDrawer(
+                tokens = tokens,
+                onDismiss = { drawerOpen = false },
+                onHome = {
+                    drawerOpen = false
+                    locations = emptyList()
+                    query = ""
+                    reload()
+                },
+                onOriginal = {
+                    drawerOpen = false
+                    onOpenOriginal()
+                },
+                onInfo = {
+                    drawerOpen = false
+                    showInfo = true
+                },
+            )
+        }
+
+        message?.let { text ->
+            Surface(
+                modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp).zIndex(5f),
+                color = tokens.chrome,
+                shape = RoundedCornerShape(12.dp),
+            ) {
+                Text(text, color = tokens.onChrome, modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
+            }
+        }
+    }
+
+    nameRequest?.let { request ->
+        var value by remember(request) { mutableStateOf(request.initial) }
+        AlertDialog(
+            onDismissRequest = { nameRequest = null },
+            title = {
+                Text(
+                    when (request.kind) {
+                        CloneNameKind.NOTE -> stringResource(R.string.clone_new_note)
+                        CloneNameKind.FOLDER -> stringResource(R.string.clone_new_folder)
+                        CloneNameKind.RENAME -> stringResource(R.string.clone_rename)
+                    },
+                )
+            },
+            text = {
+                OutlinedTextField(
+                    value = value,
+                    onValueChange = { value = it },
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.clone_search_hint)) },
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = value.isNotBlank() || request.kind == CloneNameKind.NOTE,
+                    onClick = { submitName(value) },
+                ) { Text(stringResource(R.string.clone_save)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { nameRequest = null }) { Text(stringResource(R.string.clone_cancel)) }
+            },
+        )
+    }
+
+    deleteRequest?.let { entry ->
+        AlertDialog(
+            onDismissRequest = { deleteRequest = null },
+            title = { Text(stringResource(R.string.clone_delete_confirm)) },
+            text = { Text(entry.name) },
+            confirmButton = {
+                TextButton(onClick = {
+                    val target = entry
+                    deleteRequest = null
+                    scope.launch {
+                        val ok = withContext(Dispatchers.IO) {
+                            runCatching { editor.deleteDocument(target.documentUri) }.getOrDefault(false)
+                        }
+                        if (ok) {
+                            val id = runCatching { editor.browseDocId(target.documentUri) }.getOrNull()
+                            if (locations.lastOrNull()?.id == id) locations = locations.dropLast(1)
+                            message = context.getString(R.string.clone_deleted)
+                            reload()
+                        } else {
+                            message = context.getString(R.string.clone_save_failed)
+                        }
+                    }
+                }) { Text(stringResource(R.string.clone_delete)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteRequest = null }) { Text(stringResource(R.string.clone_cancel)) }
+            },
+        )
+    }
+
+    if (showInfo) {
+        AlertDialog(
+            onDismissRequest = { showInfo = false },
+            title = { Text(stringResource(R.string.clone_preview_app_name)) },
+            text = {
+                Column {
+                    Text(stringResource(R.string.clone_preview_disclaimer))
+                    Spacer(Modifier.height(12.dp))
+                    Text(stringResource(R.string.clone_vendor_excluded))
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showInfo = false }) { Text(stringResource(R.string.clone_close)) }
+            },
+        )
+    }
+}
+
+/** The folder/grid body, kept separate from dialog and drawer state. */
+@Composable
+private fun CloneHomeBody(
+    editor: Editor,
+    tokens: CloneTokens,
+    data: CloneHomeData?,
+    locations: List<CloneFolderLocation>,
+    query: String,
+    searchOpen: Boolean,
+    onQuery: (String) -> Unit,
+    onSearch: () -> Unit,
+    onMenu: () -> Unit,
+    onPdf: () -> Unit,
+    onOverflow: () -> Unit,
+    overflowOpen: Boolean,
+    onOverflowDismiss: () -> Unit,
+    onOpenEntry: (BrowseEntry) -> Unit,
+    onRename: (BrowseEntry) -> Unit,
+    onDelete: (BrowseEntry) -> Unit,
+    onSort: (ExplorerSortKey, Boolean) -> Unit,
+    onNewNote: () -> Unit,
+    onNewFolder: () -> Unit,
+    onImportPdf: () -> Unit,
+    onCreateOpen: (Boolean) -> Unit,
+    createOpen: Boolean,
+    onOpenOriginal: () -> Unit,
+    onInfo: () -> Unit,
+    onHome: () -> Unit,
+    menuEntry: BrowseEntry?,
+    onMenuEntry: (BrowseEntry?) -> Unit,
+) {
+    val searching = searchOpen || query.isNotBlank()
+    val title = when {
+        searching -> stringResource(R.string.clone_search_results)
+        locations.isEmpty() -> stringResource(R.string.clone_folders)
+        else -> locations.last().name
+    }
+    val folders = data?.entries.orEmpty().filter { it.isDir }
+    val notes = data?.entries.orEmpty().filter { !it.isDir }
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
+        Spacer(Modifier.height(if (LocalConfiguration.current.screenHeightDp < 700) 12.dp else 28.dp))
+        Text(
+            title,
+            color = tokens.text,
+            fontSize = if (LocalConfiguration.current.screenHeightDp < 700) 30.sp else 38.sp,
+            fontWeight = FontWeight.Normal,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            stringResource(R.string.clone_folder_count, data?.folders ?: 0, data?.notes ?: 0),
+            color = tokens.muted,
+            fontSize = 15.sp,
+        )
+        Spacer(Modifier.height(14.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            CloneSymbolButton(CloneSymbols.MENU, stringResource(R.string.clone_folders), onMenu, tint = tokens.text)
+            Spacer(Modifier.weight(1f))
+            CloneSymbolButton(CloneSymbols.PICTURE_AS_PDF, stringResource(R.string.clone_import_pdf), onPdf, tint = tokens.text)
+            CloneSymbolButton(CloneSymbols.SEARCH, stringResource(R.string.clone_search), onSearch, tint = tokens.text, selected = searchOpen, selectedBackground = tokens.paper)
+            Box {
+                CloneSymbolButton(CloneSymbols.MORE_VERT, stringResource(R.string.clone_more), onOverflow, tint = tokens.text)
+                DropdownMenu(expanded = overflowOpen, onDismissRequest = onOverflowDismiss) {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.clone_new_note)) }, onClick = onNewNote)
+                    DropdownMenuItem(text = { Text(stringResource(R.string.clone_new_folder)) }, onClick = onNewFolder)
+                    DropdownMenuItem(text = { Text(stringResource(R.string.clone_import_pdf)) }, onClick = onImportPdf)
+                    HorizontalDivider(color = tokens.border)
+                    DropdownMenuItem(text = { Text(stringResource(R.string.clone_open_original)) }, onClick = onOpenOriginal)
+                    DropdownMenuItem(text = { Text(stringResource(R.string.clone_preview_app_name)) }, onClick = onInfo)
+                }
+            }
+        }
+        if (searchOpen) {
+            OutlinedTextField(
+                value = query,
+                onValueChange = onQuery,
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                singleLine = true,
+                placeholder = { Text(stringResource(R.string.clone_search_hint)) },
+                leadingIcon = { CloneSymbol(CloneSymbols.SEARCH, color = tokens.muted, size = 20.dp) },
+                trailingIcon = {
+                    CloneSymbolButton(CloneSymbols.CLOSE, stringResource(R.string.clone_close), onSearch, tint = tokens.muted, size = 36.dp, iconSize = 18.dp)
+                },
+            )
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            CloneSymbol(CloneSymbols.FOLDER_OPEN, color = tokens.muted, size = 25.dp)
+            CloneSymbol(CloneSymbols.CHEVRON_RIGHT, color = tokens.muted, size = 18.dp)
+            Text(
+                if (locations.isEmpty()) stringResource(R.string.clone_folders) else locations.last().name,
+                color = tokens.text,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.clickable(onClick = onHome).padding(horizontal = 6.dp),
+            )
+        }
+        if (folders.isNotEmpty() && !searching) {
+            LazyRow(
+                modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                items(folders, key = { it.documentUri }) { folder ->
+                    Box {
+                        CloneFolderCard(
+                            folder = folder,
+                            count = data?.folderCounts?.get(folder.documentUri) ?: 0,
+                            color = tokens.folderTabs[folders.indexOf(folder) % tokens.folderTabs.size],
+                            tokens = tokens,
+                            onClick = { onOpenEntry(folder) },
+                            onLongClick = { onMenuEntry(folder) },
+                        )
+                        CloneEntryMenu(
+                            entry = folder,
+                            expanded = menuEntry == folder,
+                            onDismiss = { onMenuEntry(null) },
+                            onRename = { onRename(folder) },
+                            onDelete = { onDelete(folder) },
+                        )
+                    }
+                }
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 4.dp),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val sortKey = editor.explorerView.sortKey
+            CloneSymbol(CloneSymbols.SORT, color = tokens.muted, size = 20.dp)
+            Text(
+                when (sortKey) {
+                    ExplorerSortKey.NAME -> stringResource(R.string.clone_sort_title)
+                    ExplorerSortKey.MODIFIED -> stringResource(R.string.clone_sort_modified)
+                    ExplorerSortKey.CREATED -> stringResource(R.string.clone_sort_created)
+                    ExplorerSortKey.SIZE -> stringResource(R.string.clone_sort_size)
+                },
+                color = tokens.muted,
+                fontSize = 15.sp,
+                modifier = Modifier.padding(horizontal = 8.dp).clickable {
+                    val next = cloneNextSortKey(sortKey)
+                    onSort(next, editor.explorerView.descending)
+                },
+            )
+            HorizontalDivider(Modifier.width(1.dp).height(20.dp), color = tokens.border)
+            CloneSymbolButton(
+                if (editor.explorerView.descending) CloneSymbols.ARROW_DOWNWARD else CloneSymbols.ARROW_UPWARD,
+                stringResource(if (editor.explorerView.descending) R.string.clone_descending else R.string.clone_ascending),
+                { onSort(sortKey, !editor.explorerView.descending) },
+                tint = tokens.muted,
+                size = 36.dp,
+                iconSize = 20.dp,
+            )
+        }
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            if (data == null) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = tokens.accent)
+                }
+            } else if (notes.isEmpty()) {
+                CloneEmptyNotes(tokens, searching)
+            } else {
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(cloneGridColumns(maxWidth.value.toInt())),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 96.dp),
+                ) {
+                    items(notes, key = { it.documentUri }) { note ->
+                        Box {
+                            CloneNoteCard(
+                                editor = editor,
+                                entry = note,
+                                tokens = tokens,
+                                onClick = { onOpenEntry(note) },
+                                onLongClick = { onMenuEntry(note) },
+                            )
+                            CloneEntryMenu(
+                                entry = note,
+                                expanded = menuEntry == note,
+                                onDismiss = { onMenuEntry(null) },
+                                onRename = { onRename(note) },
+                                onDelete = { onDelete(note) },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        } // close the home column; the create button floats over the grid
+        Box(Modifier.align(Alignment.BottomEnd).padding(16.dp)) {
+            FloatingActionButton(
+                onClick = { onCreateOpen(!createOpen) },
+                containerColor = tokens.accent,
+                contentColor = tokens.onAccent,
+            ) {
+                CloneSymbol(CloneSymbols.EDIT, color = tokens.onAccent, size = 26.dp)
+            }
+            DropdownMenu(expanded = createOpen, onDismissRequest = { onCreateOpen(false) }) {
+                DropdownMenuItem(text = { Text(stringResource(R.string.clone_new_note)) }, onClick = onNewNote)
+                DropdownMenuItem(text = { Text(stringResource(R.string.clone_new_folder)) }, onClick = onNewFolder)
+                DropdownMenuItem(text = { Text(stringResource(R.string.clone_import_pdf)) }, onClick = onImportPdf)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CloneStorageEmpty(tokens: CloneTokens, onPick: () -> Unit, appStorage: () -> Unit) {
+    Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        CloneSymbol(CloneSymbols.FOLDER_OPEN, color = tokens.muted, size = 56.dp)
+        Spacer(Modifier.height(20.dp))
+        Text(stringResource(R.string.clone_choose_folder), color = tokens.text, fontSize = 24.sp)
+        Spacer(Modifier.height(12.dp))
+        Text(stringResource(R.string.clone_no_notes_hint), color = tokens.muted, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Spacer(Modifier.height(24.dp))
+        TextButton(onClick = onPick) { Text(stringResource(R.string.clone_choose_folder)) }
+        TextButton(onClick = appStorage) { Text(stringResource(R.string.clone_use_app_storage)) }
+    }
+}
+
+@Composable
+private fun CloneEmptyNotes(tokens: CloneTokens, searching: Boolean) {
+    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        CloneSymbol(if (searching) CloneSymbols.SEARCH else CloneSymbols.NOTE_ADD, color = tokens.muted, size = 42.dp)
+        Spacer(Modifier.height(12.dp))
+        Text(
+            stringResource(if (searching) R.string.clone_no_search_results else R.string.clone_no_notes),
+            color = tokens.text,
+            fontSize = 18.sp,
+        )
+    }
+}
+
+@Composable
+private fun CloneFolderCard(
+    folder: BrowseEntry,
+    count: Int,
+    color: Color,
+    tokens: CloneTokens,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+) {
+    val shape = RoundedCornerShape(12.dp)
+    Box(
+        Modifier
+            .width(132.dp)
+            .height(94.dp)
+            .shadow(2.dp, shape)
+            .clip(shape)
+            .background(tokens.paper)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .padding(12.dp),
+    ) {
+        Box(Modifier.align(Alignment.TopEnd).width(48.dp).height(8.dp).clip(RoundedCornerShape(bottomStart = 8.dp)).background(color))
+        Text("$count", color = tokens.muted, fontSize = 13.sp)
+        Text(
+            DocumentKind.stripSuffix(folder.name),
+            color = tokens.text,
+            fontSize = 15.sp,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.align(Alignment.BottomStart),
+        )
+    }
+}
+
+@Composable
+private fun CloneNoteCard(
+    editor: Editor,
+    entry: BrowseEntry,
+    tokens: CloneTokens,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+) {
+    val thumbnail = rememberThumb(editor, entry, whole = true)
+    Column(Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)) {
+        Box(
+            Modifier.fillMaxWidth().height(154.dp).clip(RoundedCornerShape(12.dp)).background(tokens.paper),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (thumbnail != null) {
+                androidx.compose.foundation.Image(
+                    bitmap = thumbnail!!,
+                    contentDescription = entry.name,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                CloneSymbol(CloneSymbols.DESCRIPTION, color = tokens.muted, size = 34.dp)
+            }
+        }
+        Text(
+            DocumentKind.stripSuffix(entry.name),
+            color = tokens.text,
+            fontSize = 12.sp,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 6.dp),
+        )
+    }
+}
+
+@Composable
+private fun CloneEntryMenu(
+    entry: BrowseEntry,
+    expanded: Boolean,
+    onDismiss: () -> Unit,
+    onRename: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        DropdownMenuItem(text = { Text(stringResource(R.string.clone_rename)) }, onClick = onRename)
+        DropdownMenuItem(text = { Text(stringResource(R.string.clone_delete)) }, onClick = onDelete)
+    }
+}
+
+@Composable
+private fun CloneHomeDrawer(
+    tokens: CloneTokens,
+    onDismiss: () -> Unit,
+    onHome: () -> Unit,
+    onOriginal: () -> Unit,
+    onInfo: () -> Unit,
+) {
+    Box(Modifier.fillMaxSize().zIndex(4f)) {
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)).clickable(onClick = onDismiss))
+        Surface(Modifier.width(280.dp).fillMaxHeight(), color = tokens.home) {
+            Column(Modifier.padding(16.dp)) {
+                Text(stringResource(R.string.clone_folders), color = tokens.text, fontSize = 24.sp, fontWeight = FontWeight.Medium)
+                Spacer(Modifier.height(20.dp))
+                CloneDrawerRow(CloneSymbols.DESCRIPTION, stringResource(R.string.clone_all_notes), tokens, onHome)
+                CloneDrawerRow(CloneSymbols.FOLDER, stringResource(R.string.clone_folders), tokens, onHome)
+                HorizontalDivider(Modifier.padding(vertical = 16.dp), color = tokens.border)
+                CloneDrawerRow(CloneSymbols.OPEN_IN_NEW, stringResource(R.string.clone_open_original), tokens, onOriginal)
+                CloneDrawerRow(CloneSymbols.DESCRIPTION, stringResource(R.string.clone_preview_app_name), tokens, onInfo)
+                Spacer(Modifier.weight(1f))
+                Text(stringResource(R.string.clone_preview_badge), color = tokens.muted, fontSize = 11.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CloneDrawerRow(code: Int, label: String, tokens: CloneTokens, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().height(48.dp).clickable(onClick = onClick), verticalAlignment = Alignment.CenterVertically) {
+        CloneSymbol(code, color = tokens.muted, size = 22.dp)
+        Text(label, color = tokens.text, fontSize = 15.sp, modifier = Modifier.padding(start = 16.dp))
+    }
+}
+
+internal fun cloneDisplayName(context: android.content.Context, uri: Uri): String = runCatching {
+    context.contentResolver.query(
+        uri,
+        arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME),
+        null,
+        null,
+        null,
+    )?.use { cursor ->
+        if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getString(0) else null
+    }
+}.getOrNull() ?: uri.lastPathSegment ?: "document.pdf"
