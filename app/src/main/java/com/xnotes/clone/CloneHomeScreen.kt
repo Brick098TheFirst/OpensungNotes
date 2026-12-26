@@ -106,7 +106,6 @@ internal fun CloneHomeScreen(
     editor: Editor,
     tokens: CloneTokens,
     onExit: () -> Unit,
-    onOpenOriginal: () -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -400,7 +399,6 @@ internal fun CloneHomeScreen(
                 onImportPdf = { pdfPicker.launch(arrayOf("application/pdf")) },
                 onCreateOpen = { createOpen = it },
                 createOpen = createOpen,
-                onOpenOriginal = onOpenOriginal,
                 onInfo = { showInfo = true },
                 onHome = { showHomeMode(CloneHomeMode.FOLDERS) },
                 menuEntry = menuEntry,
@@ -434,10 +432,6 @@ internal fun CloneHomeScreen(
                 onTrash = { drawerOpen = false; destination = CloneDestination.TRASH },
                 onSettings = { drawerOpen = false; destination = CloneDestination.SETTINGS },
                 onAbout = { drawerOpen = false; destination = CloneDestination.ABOUT },
-                onOriginal = {
-                    drawerOpen = false
-                    onOpenOriginal()
-                },
             )
         }
 
@@ -561,7 +555,6 @@ private fun CloneHomeBody(
     onImportPdf: () -> Unit,
     onCreateOpen: (Boolean) -> Unit,
     createOpen: Boolean,
-    onOpenOriginal: () -> Unit,
     onInfo: () -> Unit,
     onHome: () -> Unit,
     menuEntry: BrowseEntry?,
@@ -611,7 +604,6 @@ private fun CloneHomeBody(
                     DropdownMenuItem(text = { Text(stringResource(R.string.clone_new_folder)) }, onClick = onNewFolder)
                     DropdownMenuItem(text = { Text(stringResource(R.string.clone_import_pdf)) }, onClick = onImportPdf)
                     HorizontalDivider(color = tokens.border)
-                    DropdownMenuItem(text = { Text(stringResource(R.string.clone_open_original)) }, onClick = onOpenOriginal)
                     DropdownMenuItem(text = { Text(stringResource(R.string.clone_preview_app_name)) }, onClick = onInfo)
                 }
             }
@@ -894,7 +886,6 @@ private fun CloneHomeDrawer(
     onTrash: () -> Unit,
     onSettings: () -> Unit,
     onAbout: () -> Unit,
-    onOriginal: () -> Unit,
 ) {
     Box(Modifier.fillMaxSize().zIndex(4f)) {
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)).clickable(onClick = onDismiss))
@@ -910,7 +901,6 @@ private fun CloneHomeDrawer(
                 CloneDrawerRow(CloneSymbols.SETTINGS, stringResource(R.string.clone_settings), tokens, onSettings)
                 CloneDrawerRow(CloneSymbols.DESCRIPTION, stringResource(R.string.clone_about), tokens, onAbout)
                 HorizontalDivider(Modifier.padding(vertical = 16.dp), color = tokens.border)
-                CloneDrawerRow(CloneSymbols.OPEN_IN_NEW, stringResource(R.string.clone_open_original), tokens, onOriginal)
                 Spacer(Modifier.height(16.dp))
                 Text(stringResource(R.string.clone_preview_badge), color = tokens.muted, fontSize = 11.sp)
             }

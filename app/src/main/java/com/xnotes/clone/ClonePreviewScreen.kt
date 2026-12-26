@@ -8,21 +8,18 @@ import com.xnotes.ui.Editor
 fun ClonePreviewScreen(
     editor: Editor,
     onExit: () -> Unit,
-    onOpenOriginal: () -> Unit,
 ) {
     val tokens = rememberCloneTokens()
     if (editor.noteOpen) {
         CloneEditorScreen(
             editor = editor,
             tokens = tokens,
-            onOpenOriginal = onOpenOriginal,
         )
     } else {
         CloneHomeScreen(
             editor = editor,
             tokens = tokens,
             onExit = onExit,
-            onOpenOriginal = onOpenOriginal,
         )
     }
 }

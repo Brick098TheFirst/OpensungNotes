@@ -54,13 +54,9 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -95,7 +91,6 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.zIndex
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -231,17 +226,17 @@ class EditorActivity : ComponentActivity() {
         setContent {
             val context = LocalContext.current
             val ed = remember { Editor(context).also { editor = it } }
-            // The OpenSung Notes interface is the default. External files use the classic screen
-            // so their existing import flows remain intact; onboarding overlays either interface.
-            var opensungUi by remember {
-                mutableStateOf(pendingImport.isEmpty() && pendingPreview == null)
+            // The main menu and classic editor toolbar are the default interface. External files
+            // temporarily use the full classic screen so their existing import flows stay intact.
+            var classicImport by remember {
+                mutableStateOf(pendingImport.isNotEmpty() || pendingPreview != null)
             }
             LaunchedEffect(pendingImport, pendingPreview) {
-                if (pendingImport.isNotEmpty() || pendingPreview != null) opensungUi = false
+                if (pendingImport.isNotEmpty() || pendingPreview != null) classicImport = true
             }
             LaunchedEffect(ed.fullscreen) { applyFullscreen(ed.fullscreen) }
-            LaunchedEffect(ed.noteOpen, opensungUi) {
-                if (!ed.noteOpen || opensungUi) com.xnotes.ui.LaserPointer.disable()
+            LaunchedEffect(ed.noteOpen, classicImport) {
+                if (!ed.noteOpen) com.xnotes.ui.LaserPointer.disable()
             }
             KeepScreenOn(ed, userActiveAt)
             // Re-arm the periodic cloud sync to match the saved preferences.
@@ -254,8 +249,8 @@ class EditorActivity : ComponentActivity() {
                     if (ed.shownUri?.let { com.xnotes.ui.isPreviewUri(it) } == true) ed.goHome()
                     ed.dropPreviews(context)
                 }
-                // The researched main menu is the launch surface; classic mode can still reopen
-                // the last note from the original editor afterwards.
+                // The existing main menu remains the launch surface; opening a note uses the
+                // classic editor toolbar below its existing header.
                 if (starting && pendingImport.isEmpty() && pendingPreview == null) ed.goHomeAll()
                 com.xnotes.platform.PdfExports.resume() // PDFs the last run left with pages behind, or half copied
                 ready = true
@@ -267,11 +262,10 @@ class EditorActivity : ComponentActivity() {
                         if (ready) {
                             PrepareMath(ed)
                             SideEffect { launched = true }
-                            if (opensungUi) {
+                            if (!classicImport) {
                                 ClonePreviewScreen(
                                     editor = ed,
                                     onExit = { finish() },
-                                    onOpenOriginal = { opensungUi = false },
                                 )
                             } else {
                                 EditorScreen(
@@ -283,33 +277,17 @@ class EditorActivity : ComponentActivity() {
                                     previewUri = pendingPreview,
                                     onPreviewConsumed = { pendingPreview = null },
                                     openLastNote = starting && ed.preferences.startsOn == "note",
+                                    onClassicImportHome = { classicImport = false },
                                 )
                             }
                             if (ed.onboardingOpen) com.xnotes.ui.Onboarding(ed)
                         }
                         com.xnotes.ui.EyedropperOverlay()
-                        if (!opensungUi) {
+                        if (classicImport) {
                             SyncStrip(ed)
-                            if (pendingImport.isEmpty() && pendingPreview == null) {
-                                Surface(
-                                    modifier = Modifier
-                                        .align(Alignment.BottomCenter)
-                                        .padding(16.dp)
-                                        .zIndex(10f),
-                                    color = MaterialTheme.colorScheme.primaryContainer,
-                                    shape = RoundedCornerShape(24.dp),
-                                ) {
-                                    TextButton(onClick = {
-                                        ed.goHomeAll()
-                                        opensungUi = true
-                                    }) {
-                                        Text(stringResource(R.string.clone_opensung_ui))
-                                    }
-                                }
-                            }
                         }
                     }
-                    if (!opensungUi) com.xnotes.ui.UpdatePrompt(ed, ready, rebuilt)
+                    if (classicImport) com.xnotes.ui.UpdatePrompt(ed, ready, rebuilt)
                 }
             }
         }
@@ -485,6 +463,7 @@ private fun EditorScreen(
     previewUri: Uri? = null,
     onPreviewConsumed: () -> Unit = {},
     openLastNote: Boolean = false,
+    onClassicImportHome: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
@@ -526,6 +505,9 @@ private fun EditorScreen(
     val readerStack = remember { androidx.compose.runtime.mutableStateListOf<com.xnotes.ui.ReaderFile>() }
     // Read-only files in split slots: one beside the primary note, or two side by side over everything.
     val readerSplit = remember { androidx.compose.runtime.mutableStateListOf<com.xnotes.ui.ReaderFile>() }
+    // External imports keep the classic screen until their note or reader has been opened and closed.
+    var classicImportSeen by remember { mutableStateOf(false) }
+    var classicPreviewSeen by remember { mutableStateOf(false) }
 
     // Which pane a "Save as" writes: the focused one at the moment the picker opened.
     var savePane by remember { mutableStateOf(editor) }
@@ -1383,6 +1365,7 @@ private fun EditorScreen(
         val name = displayNameOf(resolver, src)
         val markdown = runCatching { resolver.getType(src) }.getOrNull() in MARKDOWN_TYPES ||
             name?.substringAfterLast('.', "")?.lowercase() in MARKDOWN_EXTENSIONS
+        classicImportSeen = true
         guardedAll {
             if (editor.browseRoot == null) editor.useInternalStorage()
             when {
@@ -1588,6 +1571,30 @@ private fun EditorScreen(
                 },
             )
             val tabActions = com.xnotes.ui.TabActions(editor, scope, context, readerStack, readerSplit, ::guarded, ::guardedAll, ::openInto, ::openTreeFile, ::showPair, ::openPair)
+            LaunchedEffect(
+                classicImportSeen,
+                classicPreviewSeen,
+                editor.openPanes.size,
+                readerStack.size,
+                readerSplit.size,
+                editor.pendingImport,
+                editor.pendingImports,
+                editor.importing,
+                editor.importProgress,
+                editor.opening,
+                editor.secondary?.opening,
+                editor.savingNote,
+                editor.secondary?.savingNote,
+                guardAction,
+                pendingAfterSave,
+            ) {
+                if (!classicImportSeen && !classicPreviewSeen) return@LaunchedEffect
+                val busy = editor.openPanes.isNotEmpty() || readerStack.isNotEmpty() || readerSplit.isNotEmpty() ||
+                    editor.pendingImport != null || editor.pendingImports.isNotEmpty() || editor.importing ||
+                    editor.importProgress != null || editor.opening || editor.secondary?.opening == true ||
+                    editor.savingNote || editor.secondary?.savingNote == true || guardAction != null || pendingAfterSave != null
+                if (!busy) onClassicImportHome()
+            }
             LaunchedEffect(Unit) {
                 if (!openLastNote || editor.noteOpen || editor.onboardingOpen || previewUri != null || importUris.isNotEmpty()) return@LaunchedEffect
                 val root = editor.browseRoot ?: return@LaunchedEffect
@@ -1602,12 +1609,17 @@ private fun EditorScreen(
                     val copy = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                         previewName(resolver, src)?.let { name -> com.xnotes.ui.copyToPreview(context, src, name)?.let { it.toString() to name } }
                     }
-                    if (copy == null) { editor.message = resources.getString(R.string.err_open_note); return@launch }
+                    if (copy == null) {
+                        editor.message = resources.getString(R.string.err_open_note)
+                        onClassicImportHome()
+                        return@launch
+                    }
                     val (uri, name) = copy
                     if (editor.browseRoot == null) editor.useInternalStorage()
                     // A PDF previews in the note editor, read-only.
                     val pdf = com.xnotes.core.util.DocumentKind.ofName(name) == com.xnotes.core.util.DocumentKind.PDF
                     if (editor.tabIndex(uri) < 0) editor.setTabs(editor.openTabs + com.xnotes.settings.OpenTab(uri = uri, name = name, reading = pdf))
+                    classicPreviewSeen = true
                     tabActions.switchTab(uri)
                 }
             }

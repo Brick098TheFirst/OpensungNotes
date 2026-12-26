@@ -35,8 +35,6 @@
     <string name="clone_use_app_storage" translatable="false">Use app storage</string>
     <string name="clone_no_notes" translatable="false">No notes yet</string>
     <string name="clone_no_notes_hint" translatable="false">Create a note or choose a folder to begin.</string>
-    <string name="clone_open_original" translatable="false">Open classic OpenSung Notes UI</string>
-    <string name="clone_opensung_ui" translatable="false">OpenSung Notes UI</string>
     <string name="clone_close" translatable="false">Close</string>
     <string name="clone_back" translatable="false">Back</string>
     <string name="clone_pages" translatable="false">Pages</string>
