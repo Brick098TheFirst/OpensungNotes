@@ -41,6 +41,10 @@ data class Pen(
     val dashPhase: Double = 0.0,
     /** Soft outward glow (page-px blur) on the stroke — the neon halo for shapes. 0 = crisp. */
     val glowRadius: Double = 0.0,
+    /** Paint this outline with the rainbow pen's gradient instead of one flat colour. */
+    val rainbow: Boolean = false,
+    /** Meaningful centreline length for a packed rainbow run; negative means the supplied range. */
+    val rainbowTotalCount: Int = -1,
 )
 
 /**
@@ -169,7 +173,8 @@ interface Renderer {
      * neither piece can be described by an array's own length.
      */
     fun fillDiskRibbon(centers: FloatArray, radii: FloatArray, from: Int, count: Int, color: Rgba) {
-        if (count <= 0) return
+        val available = minOf(centers.size / 2, radii.size)
+        if (from < 0 || count <= 0 || from > available - count) return
         val n = DoubleArray(4)
         for (i in from until from + count - 1) {
             val x0 = centers[2 * i].toDouble()
@@ -192,6 +197,71 @@ interface Renderer {
         }
     }
 
+    /**
+     * Rainbow ink fallback for renderers without a gradient shader. Each capsule and disc gets the
+     * colour at its place along the centreline; Android overrides this with one continuous shader.
+     */
+    fun fillRainbowDiskRibbon(centers: FloatArray, radii: FloatArray, color: Rgba) {
+        val available = minOf(centers.size / 2, radii.size)
+        fillRainbowDiskRibbon(centers, radii, 0, available, color, available)
+    }
+
+    /**
+     * [fillRainbowDiskRibbon] over a run. [totalCount] is the meaningful centreline length when
+     * the arrays are over-allocated (a live [WetRibbon]); fractions are computed over that whole
+     * centreline, so a run does not restart the ramp at zero. Exact-length arrays can omit it.
+     */
+    fun fillRainbowDiskRibbon(
+        centers: FloatArray,
+        radii: FloatArray,
+        from: Int,
+        count: Int,
+        color: Rgba,
+        totalCount: Int = minOf(centers.size / 2, radii.size),
+    ) {
+        val available = minOf(centers.size / 2, radii.size)
+        if (from < 0 || count <= 0 || from > available - count) return
+        val total = totalCount.coerceIn(from + count, available)
+        val fractions = DoubleArray(total)
+        for (i in 1 until total) {
+            val dx = centers[2 * i] - centers[2 * (i - 1)]
+            val dy = centers[2 * i + 1] - centers[2 * (i - 1) + 1]
+            fractions[i] = fractions[i - 1] + kotlin.math.hypot(dx.toDouble(), dy.toDouble())
+        }
+        val length = fractions.last()
+        if (length > 0.000001) for (i in fractions.indices) fractions[i] /= length
+        val n = DoubleArray(4)
+        for (i in from until from + count - 1) {
+            val x0 = centers[2 * i].toDouble()
+            val y0 = centers[2 * i + 1].toDouble()
+            val x1 = centers[2 * i + 2].toDouble()
+            val y1 = centers[2 * i + 3].toDouble()
+            val r0 = radii[i].toDouble()
+            val r1 = radii[i + 1].toDouble()
+            if (Geometry.capsule(x0, y0, r0, x1, y1, r1, n) == Geometry.SWALLOWED) continue
+            val band = listOf(
+                Pt(x0 + r0 * n[0], y0 + r0 * n[1]),
+                Pt(x1 + r1 * n[0], y1 + r1 * n[1]),
+                Pt(x1 + r1 * n[2], y1 + r1 * n[3]),
+                Pt(x0 + r0 * n[2], y0 + r0 * n[3]),
+            )
+            fillPolygon(
+                band,
+                com.xnotes.core.stroke.rainbowColor((fractions[i] + fractions[i + 1]) / 2.0, color.a),
+                FillRule.NONZERO,
+            )
+        }
+        for (i in from until from + count) {
+            if (radii[i] > 0f) {
+                fillCircle(
+                    Pt(centers[2 * i].toDouble(), centers[2 * i + 1].toDouble()),
+                    radii[i].toDouble(),
+                    com.xnotes.core.stroke.rainbowColor(fractions[i], color.a),
+                )
+            }
+        }
+    }
+
     // --- outlines (cosmetic for chrome, page-space for shapes) ---
     fun strokeRect(rect: Rect, pen: Pen)
     fun strokePolyline(points: List<Pt>, pen: Pen)
@@ -200,8 +270,11 @@ interface Renderer {
     fun strokePolyline(pts: FloatArray, pen: Pen) = strokePolyline(pts, 0, pts.size / 2, pen)
 
     /** [strokePolyline] over [count] packed points starting at [from]; see [fillDiskRibbon]. */
-    fun strokePolyline(pts: FloatArray, from: Int, count: Int, pen: Pen) =
+    fun strokePolyline(pts: FloatArray, from: Int, count: Int, pen: Pen) {
+        val available = pts.size / 2
+        if (from < 0 || count < 2 || from > available - count) return
         strokePolyline(List(count) { Pt(pts[2 * (from + it)].toDouble(), pts[2 * (from + it) + 1].toDouble()) }, pen)
+    }
 
     fun strokePolygon(points: List<Pt>, pen: Pen)
     fun strokeEllipse(center: Pt, rx: Double, ry: Double, pen: Pen)

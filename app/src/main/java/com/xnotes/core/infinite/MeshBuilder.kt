@@ -20,6 +20,9 @@ internal class MeshBuilder(vertexHint: Int = 64, indexHint: Int = 96) {
     private var pos = DoubleArray(maxOf(8, vertexHint * 2))
     private var off = DoubleArray(maxOf(8, vertexHint * 2))
     private var idx = IntArray(maxOf(12, indexHint))
+    private var colors = IntArray(maxOf(8, vertexHint))
+    private var hasColors = false
+    private var lastColor = 0xFFFFFFFF.toInt()
     private var vertexCount = 0
     private var indexCount = 0
 
@@ -35,11 +38,19 @@ internal class MeshBuilder(vertexHint: Int = 64, indexHint: Int = 96) {
      * line stays a line and simply gets fainter. A fill has no spine, so its offset is zero and it
      * is left alone.
      */
-    fun vertex(x: Double, y: Double, ox: Double = 0.0, oy: Double = 0.0): Int {
+    fun vertex(x: Double, y: Double, ox: Double = 0.0, oy: Double = 0.0, color: Int? = null): Int {
         if (2 * vertexCount + 2 > pos.size) {
             pos = pos.copyOf(pos.size * 2)
             off = off.copyOf(off.size * 2)
         }
+        if (color != null && !hasColors) {
+            colors = colors.copyOf(maxOf(colors.size, pos.size / 2))
+            colors.fill(0xFFFFFFFF.toInt())
+            hasColors = true
+        }
+        if (color != null) lastColor = color
+        if (vertexCount >= colors.size) colors = colors.copyOf(maxOf(colors.size * 2, vertexCount + 1))
+        if (hasColors) colors[vertexCount] = color ?: lastColor
         pos[2 * vertexCount] = x
         pos[2 * vertexCount + 1] = y
         off[2 * vertexCount] = ox
@@ -56,10 +67,10 @@ internal class MeshBuilder(vertexHint: Int = 64, indexHint: Int = 96) {
     }
 
     /** A filled disc as a triangle fan, cut fine enough to stay within [tolerance] of true. */
-    fun circle(cx: Double, cy: Double, radius: Double, tolerance: Double) {
+    fun circle(cx: Double, cy: Double, radius: Double, tolerance: Double, color: Int? = null) {
         if (radius <= 0.0) return
         val segments = circleSegments(radius, tolerance)
-        val centre = vertex(cx, cy)
+        val centre = vertex(cx, cy, color = color)
         val step = 2.0 * PI / segments
         var first = -1
         var prev = -1
@@ -67,7 +78,7 @@ internal class MeshBuilder(vertexHint: Int = 64, indexHint: Int = 96) {
             val a = k * step
             val dx = radius * cos(a)
             val dy = radius * sin(a)
-            val v = vertex(cx + dx, cy + dy, dx, dy)
+            val v = vertex(cx + dx, cy + dy, dx, dy, color)
             if (first < 0) first = v else triangle(centre, prev, v)
             prev = v
         }
@@ -115,7 +126,11 @@ internal class MeshBuilder(vertexHint: Int = 64, indexHint: Int = 96) {
         closed: Boolean,
         tolerance: Double,
         joinDiscAngle: Double = -1.0,
-    ) = polylineRibbon(points, 0, points.size, halfWidth, closed, tolerance, joinDiscAngle)
+        colorForPoint: ((Pt) -> Int)? = null,
+        pointColors: List<Int>? = null,
+    ) = polylineRibbon(
+        points, 0, points.size, halfWidth, closed, tolerance, joinDiscAngle, colorForPoint, pointColors,
+    )
 
     /**
      * [count] points of [points] from [from], as their own ribbon.
@@ -132,11 +147,14 @@ internal class MeshBuilder(vertexHint: Int = 64, indexHint: Int = 96) {
         closed: Boolean,
         tolerance: Double,
         joinDiscAngle: Double = -1.0,
+        colorForPoint: ((Pt) -> Int)? = null,
+        pointColors: List<Int>? = null,
     ) {
-        if (from < 0 || count <= 0 || from + count > points.size) return
+        if (from < 0 || count <= 0 || from > points.size - count) return
+        fun color(index: Int): Int? = pointColors?.getOrNull(index) ?: colorForPoint?.invoke(points[index])
         if (halfWidth <= 0.0 || count < 2) {
             if (count == 1 && halfWidth > 0.0) {
-                circle(points[from].x, points[from].y, halfWidth, tolerance)
+                circle(points[from].x, points[from].y, halfWidth, tolerance, color(from))
             }
             return
         }
@@ -151,10 +169,10 @@ internal class MeshBuilder(vertexHint: Int = 64, indexHint: Int = 96) {
             if (len < 1e-9) continue
             val nx = -dy / len * halfWidth
             val ny = dx / len * halfWidth
-            val v0 = vertex(a.x + nx, a.y + ny, nx, ny)
-            val v1 = vertex(a.x - nx, a.y - ny, -nx, -ny)
-            val v2 = vertex(b.x + nx, b.y + ny, nx, ny)
-            val v3 = vertex(b.x - nx, b.y - ny, -nx, -ny)
+            val v0 = vertex(a.x + nx, a.y + ny, nx, ny, color(from + i))
+            val v1 = vertex(a.x - nx, a.y - ny, -nx, -ny, color(from + i))
+            val v2 = vertex(b.x + nx, b.y + ny, nx, ny, color(from + (i + 1) % n))
+            val v3 = vertex(b.x - nx, b.y - ny, -nx, -ny, color(from + (i + 1) % n))
             triangle(v0, v1, v3)
             triangle(v0, v3, v2)
         }
@@ -162,7 +180,7 @@ internal class MeshBuilder(vertexHint: Int = 64, indexHint: Int = 96) {
         for (i in 0 until n) {
             val isEnd = !closed && (i == 0 || i == n - 1)
             if (!isEnd && joinDiscAngle >= 0.0 && turnAt(points, from, n, i) <= joinDiscAngle) continue
-            circle(points[from + i].x, points[from + i].y, halfWidth, tolerance)
+            circle(points[from + i].x, points[from + i].y, halfWidth, tolerance, color(from + i))
         }
     }
 
@@ -183,12 +201,14 @@ internal class MeshBuilder(vertexHint: Int = 64, indexHint: Int = 96) {
      * A filled simple polygon, by ear clipping. Only shapes the recognizer produces ever reach
      * here, so the input is a few dozen vertices at most and the quadratic worst case never bites.
      */
-    fun polygon(points: List<Pt>) {
+    fun polygon(points: List<Pt>, colorForPoint: ((Pt) -> Int)? = null) {
         if (points.size < 3) return
         val remaining = ArrayList<Pt>(points)
         // Work in a consistent winding, so the convexity test has one sign to check.
         if (signedArea(remaining) < 0.0) remaining.reverse()
-        val handles = IntArray(remaining.size) { vertex(remaining[it].x, remaining[it].y) }
+        val handles = IntArray(remaining.size) {
+            vertex(remaining[it].x, remaining[it].y, color = colorForPoint?.invoke(remaining[it]))
+        }
         val live = ArrayList<Int>(remaining.indices.toList())
         var guard = live.size * live.size + 8
         while (live.size > 3 && guard-- > 0) {
@@ -214,7 +234,12 @@ internal class MeshBuilder(vertexHint: Int = 64, indexHint: Int = 96) {
     }
 
     fun build(): MeshData =
-        MeshData(pos.copyOf(2 * vertexCount), off.copyOf(2 * vertexCount), idx.copyOf(indexCount))
+        MeshData(
+            pos.copyOf(2 * vertexCount),
+            off.copyOf(2 * vertexCount),
+            idx.copyOf(indexCount),
+            if (hasColors) colors.copyOf(vertexCount) else null,
+        )
 
     private fun isEar(points: List<Pt>, live: List<Int>, prev: Int, cur: Int, next: Int): Boolean {
         val a = points[prev]
@@ -275,24 +300,61 @@ internal class MeshBuilder(vertexHint: Int = 64, indexHint: Int = 96) {
             gapLength: Double,
             closed: Boolean,
             phase: Double = 0.0,
-        ): List<List<Pt>> {
-            if (points.size < 2) return listOf(points)
+        ): List<List<Pt>> = dashRunsImpl(points, dashLength, gapLength, closed, phase, null)
+            .map { it.points }
+
+        /** Dash runs with the arc-length fraction of every point on the supplied centreline. */
+        fun dashRunsWithFractions(
+            points: List<Pt>,
+            fractions: List<Double>,
+            dashLength: Double,
+            gapLength: Double,
+            phase: Double = 0.0,
+        ): List<FractionedDashRun> {
+            require(fractions.size == points.size)
+            return dashRunsImpl(points, dashLength, gapLength, closed = false, phase, fractions)
+        }
+
+        internal data class FractionedDashRun(
+            val points: List<Pt>,
+            val fractions: List<Double>,
+        )
+
+        private fun dashRunsImpl(
+            points: List<Pt>,
+            dashLength: Double,
+            gapLength: Double,
+            closed: Boolean,
+            phase: Double,
+            fractions: List<Double>?,
+        ): List<FractionedDashRun> {
+            if (points.size < 2) return listOf(FractionedDashRun(points, fractions ?: emptyList()))
             val on = dashLength.coerceAtLeast(0.0)
             val off = gapLength.coerceAtLeast(0.0)
-            if (on <= 1e-6 || off <= 1e-6) return listOf(points)
+            if (on <= 1e-6 || off <= 1e-6) {
+                return listOf(FractionedDashRun(points, fractions ?: emptyList()))
+            }
             val path = if (closed) points + points.first() else points
-            val runs = ArrayList<List<Pt>>()
+            val pathFractions = fractions?.let { if (closed) it + it.first() else it }
+            val runs = ArrayList<FractionedDashRun>()
             var current = ArrayList<Pt>()
+            var currentFractions = if (pathFractions != null) ArrayList<Double>() else null
             // Start [phase] units into the pattern, so a line cut into pieces keeps one rhythm.
             val period = on + off
             val into = ((phase % period) + period) % period
             var drawing = into < on
             var left = if (drawing) on - into else period - into
             var at = path[0]
-            if (drawing) current.add(at)
+            var atFraction = pathFractions?.get(0) ?: 0.0
+            fun add(point: Pt, fraction: Double) {
+                current.add(point)
+                currentFractions?.add(fraction)
+            }
+            if (drawing) add(at, atFraction)
             var i = 1
             while (i < path.size) {
                 val target = path[i]
+                val targetFraction = pathFractions?.get(i) ?: 0.0
                 val dx = target.x - at.x
                 val dy = target.y - at.y
                 val len = hypot(dx, dy)
@@ -303,25 +365,34 @@ internal class MeshBuilder(vertexHint: Int = 64, indexHint: Int = 96) {
                 if (len <= left) {
                     left -= len
                     at = target
-                    if (drawing) current.add(at)
+                    atFraction = targetFraction
+                    if (drawing) add(at, atFraction)
                     i++
                     continue
                 }
                 val f = left / len
                 val cut = Pt(at.x + dx * f, at.y + dy * f)
+                val cutFraction = atFraction + (targetFraction - atFraction) * f
                 if (drawing) {
-                    current.add(cut)
-                    if (current.size >= 2) runs.add(current)
+                    add(cut, cutFraction)
+                    if (current.size >= 2) {
+                        runs.add(FractionedDashRun(current, currentFractions ?: emptyList()))
+                    }
                     current = ArrayList()
+                    currentFractions = if (pathFractions != null) ArrayList() else null
                 } else {
                     current = ArrayList()
-                    current.add(cut)
+                    currentFractions = if (pathFractions != null) ArrayList() else null
+                    add(cut, cutFraction)
                 }
                 at = cut
+                atFraction = cutFraction
                 drawing = !drawing
                 left = if (drawing) on else off
             }
-            if (drawing && current.size >= 2) runs.add(current)
+            if (drawing && current.size >= 2) {
+                runs.add(FractionedDashRun(current, currentFractions ?: emptyList()))
+            }
             return runs
         }
 

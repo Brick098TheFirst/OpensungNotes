@@ -48,6 +48,8 @@ class CanvasScene(private val store: GeometryStore = GeometryStore()) : GlScene 
         val glow: GlowSpec? = null,
         /** A covered tape's body, which the highlights beneath it are drawn round. */
         val covers: Boolean = false,
+        /** A rainbow mesh must keep its interpolated colours instead of a flat masked cover. */
+        val gradient: Boolean = false,
     )
 
     /** A highlight held back to composite last, and the bodies of the covered tape laid over it since. */
@@ -412,7 +414,11 @@ class CanvasScene(private val store: GeometryStore = GeometryStore()) : GlScene 
                         InkPass.MULTIPLY, InkPass.SCREEN, InkPass.EVEN_ODD -> part.pass
                         else -> InkPass.TRANSLUCENT
                     }
-                    drawMasked(store, part.slice, record.bounds, part.coverColor, part.coverAlpha * com.xnotes.core.audio.InkFade.ALPHA, frame, pass)
+                    drawMasked(
+                        store, part.slice, record.bounds, part.coverColor,
+                        part.coverAlpha * com.xnotes.core.audio.InkFade.ALPHA, frame, pass,
+                        gradient = part.gradient,
+                    )
                 }
                 rebind(program, frame, camChunkX, camChunkY)
                 continue
@@ -473,7 +479,10 @@ class CanvasScene(private val store: GeometryStore = GeometryStore()) : GlScene 
         flushRun(runStart, runCount)
 
         for (d in deferred) {
-            drawMasked(store, d.part.slice, d.record.bounds, d.part.coverColor, d.part.coverAlpha, frame, d.part.pass, d.under)
+            drawMasked(
+                store, d.part.slice, d.record.bounds, d.part.coverColor, d.part.coverAlpha,
+                frame, d.part.pass, d.under, gradient = d.part.gradient,
+            )
             rebind(program, frame, camChunkX, camChunkY)
         }
 
@@ -547,7 +556,7 @@ class CanvasScene(private val store: GeometryStore = GeometryStore()) : GlScene 
                     InkPass.TRANSLUCENT, InkPass.EVEN_ODD, InkPass.MULTIPLY, InkPass.SCREEN -> {
                         drawMasked(
                             store, part.slice, bounds, part.coverColor, part.coverAlpha,
-                            frame, part.pass,
+                            frame, part.pass, gradient = part.gradient,
                         )
                         applyView(program, frame, camChunkX, camChunkY, liftAt)
                         store.bindForDraw(contextGen)
@@ -700,7 +709,7 @@ class CanvasScene(private val store: GeometryStore = GeometryStore()) : GlScene 
             } else {
                 drawMasked(
                     buffer, part.slice, wetBounds, part.coverColor, part.coverAlpha,
-                    frame, part.pass,
+                    frame, part.pass, gradient = part.gradient,
                 )
             }
             rebind(program, frame, camChunkX, camChunkY)
@@ -1030,7 +1039,7 @@ class CanvasScene(private val store: GeometryStore = GeometryStore()) : GlScene 
     }
 
     private fun drawMasked(record: Record, part: Part, frame: FrameState, pass: InkPass) =
-        drawMasked(store, part.slice, record.bounds, part.coverColor, part.coverAlpha, frame, pass)
+        drawMasked(store, part.slice, record.bounds, part.coverColor, part.coverAlpha, frame, pass, gradient = part.gradient)
 
     private fun drawMasked(
         from: GeometryStore,
@@ -1041,8 +1050,20 @@ class CanvasScene(private val store: GeometryStore = GeometryStore()) : GlScene 
         frame: FrameState,
         pass: InkPass,
         under: List<Part>? = null,
+        gradient: Boolean = false,
     ) {
         val quad = cover ?: return
+        val program = ink ?: return
+        if (!from.bindForDraw(contextGen)) return
+        // drawRange does not bind a shader or vertex attributes. In particular, the preceding flat
+        // cover may have left CoverShader current, so restore both before making the mask.
+        program.use()
+        from.bindAttributes(program)
+        if (gradient) {
+            // Rainbow meshes are ordinary geometry, never a neon override or width-scaled core.
+            program.clearOverride()
+            program.setWidthScale(1.0)
+        }
         // An even-odd fill inverts instead of replacing, so the parity of how many times a pixel
         // was covered is the fill rule itself: a hole cancels, a self-crossing cancels, and the
         // cover then paints exactly what the outline encloses without a single triangle of setup.
@@ -1077,16 +1098,32 @@ class CanvasScene(private val store: GeometryStore = GeometryStore()) : GlScene 
             InkPass.SCREEN -> GLES30.glBlendFunc(GLES30.GL_ONE_MINUS_DST_COLOR, GLES30.GL_ONE)
             else -> GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA)
         }
-        val r = clipRect(bounds, frame)
-        // A multiply/screen cover must present the ink already faded by its own alpha (toward white
-        // and toward black respectively), since the blend function cannot apply an alpha of its own.
-        val color = when (pass) {
-            InkPass.MULTIPLY -> ItemMesher.multiplyColor(coverColor, coverAlpha)
-            InkPass.SCREEN -> ItemMesher.screenColor(coverColor, coverAlpha)
-            else -> coverColor
+        if (gradient) {
+            // The first draw made the stencil mask. Draw the same triangles again with their
+            // interpolated vertex colours instead of replacing the rainbow with a flat quad.
+            // The shader applies coverAlpha once, including a playback fade. Multiply/screen
+            // fade their source towards white/black because those blend functions ignore alpha.
+            val blendMode = when (pass) {
+                InkPass.MULTIPLY -> 1
+                InkPass.SCREEN -> 2
+                else -> 0
+            }
+            program.use()
+            program.setMaskedInk(coverAlpha, blendMode)
+            from.drawRange(slice.indexOffset, slice.indexCount)
+            program.clearMaskedInk()
+        } else {
+            val r = clipRect(bounds, frame)
+            // A multiply/screen cover must present the ink already faded by its own alpha (toward
+            // white and toward black respectively), since the blend function cannot apply alpha.
+            val color = when (pass) {
+                InkPass.MULTIPLY -> ItemMesher.multiplyColor(coverColor, coverAlpha)
+                InkPass.SCREEN -> ItemMesher.screenColor(coverColor, coverAlpha)
+                else -> coverColor
+            }
+            val alpha = if (pass == InkPass.MULTIPLY || pass == InkPass.SCREEN) 1.0 else coverAlpha
+            quad.draw(r[0], r[1], r[2], r[3], color, alpha)
         }
-        val alpha = if (pass == InkPass.MULTIPLY || pass == InkPass.SCREEN) 1.0 else coverAlpha
-        quad.draw(r[0], r[1], r[2], r[3], color, alpha)
         lastDrawCalls++
 
         GLES30.glDisable(GLES30.GL_STENCIL_TEST)
@@ -1150,7 +1187,10 @@ class CanvasScene(private val store: GeometryStore = GeometryStore()) : GlScene 
             // which is what stops its own overlaps from compounding.
             val baked = if (part.pass == InkPass.OPAQUE) part.color else part.color.withAlpha(255)
             val slice = store.put(part.mesh, baked) ?: continue
-            parts.add(Part(slice, part.pass, part.color.withAlpha(255), part.color.a / 255.0, part.glow, part.covers))
+            parts.add(Part(
+                slice, part.pass, part.color.withAlpha(255), part.color.a / 255.0, part.glow, part.covers,
+                gradient = part.rainbow || part.mesh.colors != null,
+            ))
         }
         if (parts.isEmpty() && edit.image == null && edit.text == null) return
         val record = Record(edit.item, parts, edit.bounds, previousZ ?: nextZ++, edit.image, edit.text)
@@ -1189,7 +1229,10 @@ class CanvasScene(private val store: GeometryStore = GeometryStore()) : GlScene 
             // which is what stops its own overlaps from compounding.
             val baked = if (part.pass == InkPass.OPAQUE) part.color else part.color.withAlpha(255)
             val slice = into.put(part.mesh, baked) ?: continue
-            built.add(Part(slice, part.pass, part.color.withAlpha(255), part.color.a / 255.0, part.glow))
+            built.add(Part(
+                slice, part.pass, part.color.withAlpha(255), part.color.a / 255.0, part.glow,
+                gradient = part.rainbow || part.mesh.colors != null,
+            ))
         }
         return built
     }

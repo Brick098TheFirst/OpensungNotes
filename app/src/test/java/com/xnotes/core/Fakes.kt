@@ -44,6 +44,8 @@ class FakeRenderer : Renderer {
 
     /** Centres of filled circles (the dotted ruling). */
     val circles = mutableListOf<Pt>()
+    /** Colours of those circles, in the same order. */
+    val circleColors = mutableListOf<Rgba>()
 
     /** Colours [fillPath] filled with and pens [strokePath] stroked with, in call order. */
     val pathFills = mutableListOf<Rgba>()
@@ -72,6 +74,7 @@ class FakeRenderer : Renderer {
     override fun fillCircle(center: Pt, radius: Double, color: Rgba) {
         ops += "fillCircle"
         circles += center
+        circleColors += color
     }
     override fun fillEllipse(center: Pt, rx: Double, ry: Double, color: Rgba) { ops += "fillEllipse" }
     override fun strokeRect(rect: Rect, pen: Pen) { ops += "strokeRect" }

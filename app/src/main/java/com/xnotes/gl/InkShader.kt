@@ -26,6 +26,9 @@ class InkShader(contextGen: Int) {
 
     fun release() = program.release()
 
+    /** Make this program current before a draw that does not go through [begin]. */
+    fun use() = program.use()
+
     /**
      * Bind the program for a frame. [camChunkX]/[camChunkY] are the chunk the viewport's origin
      * falls in, and [localScrollX]/[localScrollY] the scroll expressed inside that chunk, so both
@@ -54,6 +57,7 @@ class InkShader(contextGen: Int) {
         setWidthScale(1.0)
         clearLift()
         clearOverride()
+        clearMaskedInk()
     }
 
     /**
@@ -108,6 +112,17 @@ class InkShader(contextGen: Int) {
         program.set("uOverrideMix", 0f)
     }
 
+    /**
+     * Alpha and blend applied once to a rainbow masked draw. The vertex colours remain the
+     * interpolated ramp; [blendMode] is 0 for source-over, 1 for multiply and 2 for screen.
+     */
+    fun setMaskedInk(alpha: Double, blendMode: Int = 0) {
+        program.set("uMaskedAlpha", alpha.coerceIn(0.0, 1.0).toFloat())
+        program.set("uMaskedBlend", blendMode.toFloat())
+    }
+
+    fun clearMaskedInk() = setMaskedInk(1.0)
+
     fun disableAttributes() {
         if (attribLocal >= 0) GLES30.glDisableVertexAttribArray(attribLocal)
         if (attribChunk >= 0) GLES30.glDisableVertexAttribArray(attribChunk)
@@ -145,6 +160,8 @@ class InkShader(contextGen: Int) {
             uniform float uLifted;
             uniform vec4 uOverride;
             uniform float uOverrideMix;
+            uniform float uMaskedAlpha;
+            uniform float uMaskedBlend;
 
             out vec4 vColor;
 
@@ -197,7 +214,17 @@ class InkShader(contextGen: Int) {
                     1.0 - device.y / uViewport.y * 2.0,
                     0.0, 1.0);
                 vec4 base = mix(aColor, uOverride, uOverrideMix);
-                vColor = vec4(base.rgb, base.a * fade);
+                // Rainbow masked draws keep their ramp in aColor and apply the cover alpha once.
+                // Multiply/screen instead fade the source towards white/black, as their blend
+                // functions have no alpha of their own.
+                if (uMaskedBlend > 1.5) {
+                    base.rgb *= uMaskedAlpha;
+                } else if (uMaskedBlend > 0.5) {
+                    base.rgb = mix(vec3(1.0), base.rgb, uMaskedAlpha);
+                }
+                float alpha = base.a * fade;
+                if (uMaskedBlend < 0.5) alpha *= uMaskedAlpha;
+                vColor = vec4(base.rgb, alpha);
             }
         """.trimIndent()
 

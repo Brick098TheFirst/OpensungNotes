@@ -13,6 +13,7 @@ import com.xnotes.core.model.Stroke
 import com.xnotes.core.model.TapeItem
 import com.xnotes.core.model.TapePattern
 import com.xnotes.core.pal.FontSpec
+import com.xnotes.core.stroke.RainbowProjection
 import com.xnotes.core.stroke.RibbonPoints
 import com.xnotes.core.stroke.SquareTip
 import com.xnotes.core.tape.TapeGeometry
@@ -75,6 +76,8 @@ class MeshPart(
     val glow: GlowSpec? = null,
     /** Set on a covered tape's body: a highlight beneath it, composited last, has to be drawn round it. */
     val covers: Boolean = false,
+    /** Rainbow vertices need their interpolated colours retained by a masked draw. */
+    val rainbow: Boolean = false,
 )
 
 /** An item turned into triangles, with everything the renderer needs to draw it. */
@@ -170,17 +173,65 @@ object ItemMesher {
         return MeshedItem(parts, item.paintBounds())
     }
 
+    private fun rainbowColorFor(stroke: Stroke): ((Double) -> Int)? {
+        if (!stroke.config.rainbow) return null
+        // Keep the ramp opaque in the vertex buffer. CanvasScene applies the stroke's alpha once
+        // at the masked cover (and applies multiply/screen toward white/black in the shader), so
+        // overlapping ribbon triangles cannot compound translucent ink.
+        return { fraction -> com.xnotes.core.stroke.rainbowColor(fraction, 255).toArgb() }
+    }
+
+    /** Square-tip hulls map one-to-one to centreline segments; colour locally instead of projecting every vertex against the whole path. */
+    private fun squareTipRibbon(
+        geometry: RibbonPoints,
+        colorForFraction: ((Double) -> Int)?,
+    ): MeshData {
+        val fractions = colorForFraction?.let {
+            com.xnotes.core.stroke.rainbowFractions(
+                List(geometry.pointCount) { Pt(geometry.cx(it), geometry.cy(it)) },
+            )
+        }
+        return MeshBuilder().also { b ->
+            SquareTip.hulls(geometry).forEachIndexed { i, hull ->
+                val colorForHull: ((Pt) -> Int)? = colorForFraction?.let { color ->
+                    val tap = geometry.pointCount <= 1
+                    val segment = if (tap) 0 else minOf(i, geometry.pointCount - 2)
+                    val f0 = fractions!![segment]
+                    val f1 = if (tap) f0 else fractions[segment + 1]
+                    val ax = if (tap) 0.0 else geometry.cx(segment)
+                    val ay = if (tap) 0.0 else geometry.cy(segment)
+                    val dx = if (tap) 0.0 else geometry.cx(segment + 1) - ax
+                    val dy = if (tap) 0.0 else geometry.cy(segment + 1) - ay
+                    val length2 = dx * dx + dy * dy
+                    return@let { point: Pt ->
+                        val t = if (length2 <= 1e-12) 0.0 else {
+                            (((point.x - ax) * dx + (point.y - ay) * dy) / length2).coerceIn(0.0, 1.0)
+                        }
+                        color(if (tap) f0 else f0 + (f1 - f0) * t)
+                    }
+                }
+                b.polygon(hull, colorForHull)
+            }
+        }.build()
+    }
+
     private fun meshStroke(stroke: Stroke, tolerance: Double): MeshedItem? {
         if (stroke.isEmpty) return null
         if (stroke.tool == Tool.DASHED) return meshDashed(stroke, tolerance)
-        val ribbon = if (stroke.squareTip) MeshBuilder().also { b -> SquareTip.hulls(stroke.geometry()).forEach { b.polygon(it) } }.build()
-            else StrokeTessellator.tessellate(stroke.geometry(), tolerance)
-        val mesh = MeshClip.clip(ribbon, stroke.cuts)
+        val geometry = stroke.geometry()
+        val colorForFraction = rainbowColorFor(stroke)
+        val ribbon = if (stroke.squareTip) {
+            squareTipRibbon(geometry, colorForFraction)
+        } else {
+            StrokeTessellator.tessellate(geometry, tolerance, colorForFraction = colorForFraction)
+        }
+        val coloured = refineRainbow(ribbon, geometry, colorForFraction)
+        val mesh = MeshClip.clip(coloured, stroke.cuts)
         if (mesh.isEmpty) return null
-        if (stroke.config.neon && stroke.tool != Tool.HIGHLIGHTER) {
+        if (!stroke.config.rainbow && stroke.config.neon && stroke.tool != Tool.HIGHLIGHTER) {
             return neonStroke(stroke, mesh, tolerance)
         }
-        val part = MeshPart(mesh, stroke.renderColor, passFor(stroke))
+        val part = MeshPart(mesh, stroke.renderColor, passFor(stroke), rainbow = colorForFraction != null)
         return MeshedItem(listOf(part), stroke.paintBounds(), narrowestHalfWidth(stroke))
     }
 
@@ -202,18 +253,47 @@ object ItemMesher {
         dashPhase: Double,
         tolerance: Double = StrokeTessellator.DEFAULT_TOLERANCE,
     ): MeshPart? {
-        if (count <= 0) return null
+        if (from < 0 || count <= 0 || from > ribbon.pointCount - count) return null
+        val colorForFraction = rainbowColorFor(stroke)
         val mesh = if (stroke.tool == Tool.DASHED) {
             StrokeTessellator.tessellateDashed(
                 ribbon, from, count,
                 stroke.config.dashLength, stroke.config.dashGap, stroke.config.baseWidth / 2.0,
-                dashPhase, tolerance,
+                dashPhase, tolerance, colorForFraction,
             )
         } else {
-            StrokeTessellator.tessellate(ribbon, from, count, tolerance)
+            StrokeTessellator.tessellate(ribbon, from, count, tolerance, colorForFraction = colorForFraction)
         }
-        if (mesh.isEmpty) return null
-        return MeshPart(mesh, stroke.renderColor, passFor(stroke))
+        val projection = colorForFraction?.let { RainbowProjection(ribbon) }
+        val coloured = refineRainbow(mesh, ribbon, colorForFraction, projection)
+        if (coloured.isEmpty) return null
+        return MeshPart(coloured, stroke.renderColor, passFor(stroke), rainbow = colorForFraction != null)
+    }
+
+    private fun refineRainbow(
+        mesh: MeshData,
+        geometry: RibbonPoints,
+        colorForFraction: ((Double) -> Int)?,
+        projection: RainbowProjection? = null,
+    ): MeshData {
+        if (colorForFraction == null || !needsRainbowRefinement(geometry)) return mesh
+        val project = projection ?: RainbowProjection(geometry)
+        return RainbowMesh.refine(mesh) { point -> colorForFraction(project.at(point)) }
+    }
+
+    /** Dense handwriting already samples the ramp; sparse long segments still need subdivision. */
+    private fun needsRainbowRefinement(geometry: RibbonPoints): Boolean {
+        var total = 0.0
+        var longest = 0.0
+        for (i in 0 until geometry.pointCount - 1) {
+            val length = kotlin.math.hypot(
+                geometry.cx(i + 1) - geometry.cx(i),
+                geometry.cy(i + 1) - geometry.cy(i),
+            )
+            total += length
+            if (length > longest) longest = length
+        }
+        return total > 0.000001 && longest / total > 1.0 / 32.0
     }
 
     /**
@@ -223,18 +303,22 @@ object ItemMesher {
      */
     private fun meshDashed(stroke: Stroke, tolerance: Double): MeshedItem? {
         val half = stroke.config.baseWidth / 2.0
-        val mesh = MeshClip.clip(
-            StrokeTessellator.tessellateDashed(
-                stroke.geometry(),
-                stroke.config.dashLength,
-                stroke.config.dashGap,
-                half,
-                tolerance,
-            ),
-            stroke.cuts,
+        val geometry = stroke.geometry()
+        val colorForFraction = rainbowColorFor(stroke)
+        val ribbon = StrokeTessellator.tessellateDashed(
+            geometry,
+            stroke.config.dashLength,
+            stroke.config.dashGap,
+            half,
+            tolerance,
+            colorForFraction,
         )
+        val mesh = MeshClip.clip(refineRainbow(ribbon, geometry, colorForFraction), stroke.cuts)
         if (mesh.isEmpty) return null
-        return MeshedItem(listOf(MeshPart(mesh, stroke.renderColor, passFor(stroke))), stroke.bounds(), half)
+        return MeshedItem(
+            listOf(MeshPart(mesh, stroke.renderColor, passFor(stroke), rainbow = colorForFraction != null)),
+            stroke.bounds(), half,
+        )
     }
 
     /**
@@ -296,6 +380,10 @@ object ItemMesher {
     fun passFor(stroke: Stroke): InkPass = when {
         stroke.tool == Tool.HIGHLIGHTER ->
             if (stroke.config.highlighterInverse) InkPass.SCREEN else InkPass.MULTIPLY
+        // Unlike flat ink, adjacent rainbow triangles do not have one colour: overlapping caps
+        // and ribbon triangles must not overwrite or blend one another. Use the single-cover
+        // path even at full alpha; its cover alpha is simply one.
+        stroke.config.rainbow -> InkPass.TRANSLUCENT
         stroke.renderColor.a >= 255 -> InkPass.OPAQUE
         else -> InkPass.TRANSLUCENT
     }

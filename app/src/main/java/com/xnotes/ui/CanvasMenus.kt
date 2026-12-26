@@ -187,7 +187,7 @@ interface SelectionMenuHost : SwatchHost {
      * A [preview] call skips history, and the next call without it records everything since as one
      * undo step, so dragging the thickness slider is a single edit rather than one per sample.
      */
-    fun restyleSelection(color: Rgba?, width: Double?, preview: Boolean = false)
+    fun restyleSelection(color: Rgba?, width: Double?, preview: Boolean = false, rainbow: Boolean? = null)
 
     /** The fills of the selected shapes that have one, for the restyle popup to open on. */
     fun selectionFills(): List<Rgba>

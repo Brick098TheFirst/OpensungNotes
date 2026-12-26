@@ -26,9 +26,9 @@ class DrawStyleTest {
 
     @Test fun `a stroke reports and takes back its colour and width`() {
         val s = stroke()
-        assertEquals(DrawStyle(red, 3.0), DrawStyle.of(s))
+        assertEquals(DrawStyle(red, 3.0, rainbow = false), DrawStyle.of(s))
         DrawStyle(blue, 8.0).applyTo(s)
-        assertEquals(DrawStyle(blue, 8.0), DrawStyle.of(s))
+        assertEquals(DrawStyle(blue, 8.0, rainbow = false), DrawStyle.of(s))
         assertEquals(blue, s.config.rgba)
     }
 
@@ -61,10 +61,10 @@ class DrawStyleTest {
         }
         val command = RestyleItems(entries)
         command.redo()
-        assertEquals(DrawStyle(Rgba(0, 200, 0), 12.0), DrawStyle.of(a))
+        assertEquals(DrawStyle(Rgba(0, 200, 0), 12.0, rainbow = false), DrawStyle.of(a))
         assertEquals(DrawStyle(Rgba(0, 200, 0), 12.0), DrawStyle.of(b))
         command.undo()
-        assertEquals(DrawStyle(red, 3.0), DrawStyle.of(a))
+        assertEquals(DrawStyle(red, 3.0, rainbow = false), DrawStyle.of(a))
         assertEquals(DrawStyle(blue, 7.0), DrawStyle.of(b))
     }
 
@@ -74,5 +74,37 @@ class DrawStyleTest {
         DrawStyle(blue, 9.0).applyTo(t)
         assertEquals(blue, t.rgba)
         assertEquals(DrawStyle(blue, DrawStyle.NO_WIDTH), DrawStyle.of(t))
+    }
+
+    @Test fun `ordinary restyle preserves rainbow through undo and redo`() {
+        val s = stroke().apply { config = config.copy(rainbow = true) }
+        val before = DrawStyle.of(s)!!
+        val command = RestyleItems(listOf(RestyleItems.Entry(s, before, DrawStyle(blue, 8.0))))
+
+        command.redo()
+        assertEquals(true, s.config.rainbow)
+        command.undo()
+        assertEquals(true, s.config.rainbow)
+        command.redo()
+        assertEquals(true, s.config.rainbow)
+        assertEquals(blue, s.config.rgba)
+    }
+
+    @Test fun `rainbow style survives restyle undo and redo`() {
+        val s = stroke().apply { config = config.copy(rainbow = true) }
+        val before = DrawStyle.of(s)!!
+        val after = DrawStyle(blue, 8.0, rainbow = false)
+        val command = RestyleItems(listOf(RestyleItems.Entry(s, before, after)))
+
+        command.redo()
+        assertEquals(after, DrawStyle.of(s))
+        assertEquals(false, s.config.rainbow)
+
+        command.undo()
+        assertEquals(before, DrawStyle.of(s))
+        assertEquals(true, s.config.rainbow)
+
+        command.redo()
+        assertEquals(after, DrawStyle.of(s))
     }
 }

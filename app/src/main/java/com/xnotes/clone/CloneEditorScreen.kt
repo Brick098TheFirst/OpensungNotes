@@ -20,17 +20,21 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -45,11 +49,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -58,8 +68,12 @@ import androidx.compose.ui.zIndex
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.FileProvider
 import com.xnotes.R
+import com.xnotes.core.model.Rgba
 import com.xnotes.core.tools.Tool
+import com.xnotes.core.tools.ToolConfig
+import com.xnotes.core.tools.ToolConversions
 import com.xnotes.ui.Editor
+import com.xnotes.ui.theme.toComposeColor
 import com.xnotes.ui.SearchTab
 import com.xnotes.ui.TextEditorOverlay
 import kotlinx.coroutines.Dispatchers
@@ -237,6 +251,7 @@ internal fun CloneEditorScreen(
 
     BackHandler {
         when {
+            editor.styleApplyArmed || editor.infiniteOrNull?.styleApplyArmed == true -> editor.cancelStyleApply()
             overflowOpen -> overflowOpen = false
             pagesOpen -> pagesOpen = false
             searchOpen -> searchOpen = false
@@ -461,13 +476,40 @@ private fun CloneEditorFormatBar(
     val activeTool = if (canvas) editor.infinite.tool else editor.tool
     val canUndo = if (canvas) editor.infinite.canUndo else editor.canUndo
     val canRedo = if (canvas) editor.infinite.canRedo else editor.canRedo
+    val styleTool = if (canvas) editor.infinite.standaloneStyleTool else editor.standaloneStyleTool
+    val styleConfig = if (canvas) editor.infinite.standaloneStyleConfig() else editor.standaloneStyleConfig()
+    val swatches = if (canvas) editor.infinite.hostToolbarColors else editor.hostToolbarColors
+    val applyArmed = if (canvas) editor.infinite.styleApplyArmed else editor.styleApplyArmed
     var toolMenu by remember { mutableStateOf(false) }
+    var styleMenu by remember { mutableStateOf(false) }
+
+    fun setStyle(color: Rgba = styleConfig.rgba, width: Double = styleConfig.baseWidth, rainbow: Boolean = styleConfig.rainbow) {
+        if (canvas) editor.infinite.setStandaloneStyle(color, width, rainbow)
+        else editor.setStandaloneStyle(color, width, rainbow)
+    }
+
+    fun toggleStyleApply() {
+        if (applyArmed) {
+            editor.cancelStyleApply()
+            return
+        }
+        val current = if (canvas) editor.infinite.standaloneStyleConfig() else editor.standaloneStyleConfig()
+        if (canvas) editor.infinite.armStyleApply(current.rgba, current.baseWidth, current.rainbow)
+        else editor.armStyleApply(current.rgba, current.baseWidth, current.rainbow)
+    }
+
     Column(Modifier.fillMaxWidth().background(tokens.chrome)) {
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 3.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
+            CloneSymbolButton(
+                CloneSymbols.KEYBOARD_ARROW_DOWN,
+                stringResource(R.string.clone_keyboard),
+                { if (canvas) editor.infinite.showStandaloneKeyboard() else editor.showStandaloneKeyboard() },
+                tint = tokens.onChrome,
+            )
             Box {
                 CloneSymbolButton(
                     when (activeTool) {
@@ -520,8 +562,6 @@ private fun CloneEditorFormatBar(
                 selectedBackground = tokens.onChrome.copy(alpha = 0.12f),
                 tint = tokens.onChrome,
             )
-            CloneSymbolButton(CloneSymbols.TEXT_FIELDS, stringResource(R.string.clone_text), { onTool(Tool.TEXT) }, tint = tokens.onChrome)
-            CloneSymbolButton(CloneSymbols.TITLE, stringResource(R.string.clone_text_box), { onTool(Tool.TEXT_BOX) }, tint = tokens.onChrome)
             if (!canvas) {
                 Row(
                     Modifier.height(40.dp).padding(horizontal = 4.dp),
@@ -531,8 +571,95 @@ private fun CloneEditorFormatBar(
                     CloneSymbolButton(CloneSymbols.ARROW_DROP_DOWN, stringResource(R.string.clone_font_size), { onTextSize(cloneNextTextSize(textSize)) }, tint = tokens.onChrome, size = 28.dp, iconSize = 18.dp)
                 }
             }
+            Box {
+                CloneSymbolButton(
+                    CloneSymbols.PALETTE,
+                    stringResource(R.string.clone_colours_thickness),
+                    { styleMenu = true },
+                    selected = styleMenu,
+                    selectedBackground = tokens.onChrome.copy(alpha = 0.12f),
+                    tint = tokens.onChrome,
+                )
+                if (styleMenu) CloneStylePopup(
+                    tool = styleTool,
+                    config = styleConfig,
+                    textColor = tokens.text,
+                    swatches = if (styleConfig.rgba in swatches) swatches else swatches + styleConfig.rgba,
+                    onDismiss = { styleMenu = false },
+                    onColor = { setStyle(color = it) },
+                    onWidth = { setStyle(width = it) },
+                    onRainbow = { setStyle(rainbow = it) },
+                )
+            }
+            CloneSymbolButton(
+                CloneSymbols.TOUCH_APP,
+                stringResource(R.string.change_style),
+                ::toggleStyleApply,
+                selected = applyArmed,
+                selectedBackground = tokens.onChrome.copy(alpha = 0.12f),
+                tint = tokens.onChrome,
+            )
             CloneSymbolButton(CloneSymbols.UNDO, stringResource(R.string.clone_undo), onUndo, enabled = canUndo, tint = tokens.onChrome)
             CloneSymbolButton(CloneSymbols.REDO, stringResource(R.string.clone_redo), onRedo, enabled = canRedo, tint = tokens.onChrome)
+        }
+    }
+}
+
+/** One popup for the standalone bar's colour and thickness control, including rainbow ink. */
+@Composable
+private fun CloneStylePopup(
+    tool: Tool,
+    config: ToolConfig,
+    textColor: Color,
+    swatches: List<Rgba>,
+    onDismiss: () -> Unit,
+    onColor: (Rgba) -> Unit,
+    onWidth: (Double) -> Unit,
+    onRainbow: (Boolean) -> Unit,
+) {
+    val range = ToolConversions.widthRange(tool)
+    DropdownMenu(expanded = true, onDismissRequest = onDismiss) {
+        Column(
+            Modifier.width(280.dp).padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                stringResource(R.string.clone_colours_thickness),
+                color = textColor,
+                fontWeight = FontWeight.Medium,
+            )
+            swatches.chunked(8).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    row.forEach { color ->
+                        Box(
+                            Modifier
+                                .size(30.dp)
+                                .padding(3.dp)
+                                .clip(CircleShape)
+                                .background(color.toComposeColor())
+                                .clickable { onColor(color) }
+                                .semantics {
+                                    contentDescription = color.toString()
+                                    role = Role.Button
+                                },
+                        )
+                    }
+                }
+            }
+            Text(stringResource(R.string.caption_thickness), color = textColor)
+            Slider(
+                value = config.baseWidth.coerceIn(range.start, range.endInclusive).toFloat(),
+                onValueChange = { onWidth(ToolConversions.snapWidth(tool, it.toDouble())) },
+                valueRange = range.start.toFloat()..range.endInclusive.toFloat(),
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(R.string.caption_rainbow),
+                    color = textColor,
+                    modifier = Modifier.weight(1f),
+                )
+                Switch(checked = config.rainbow, onCheckedChange = onRainbow)
+            }
         }
     }
 }

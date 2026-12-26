@@ -38,7 +38,8 @@ object InkRuns {
         scale: Double,
         rgb: DoubleArray,
     ): Boolean {
-        if (count <= 0) return false
+        val available = minOf(centers.size / 2, radii.size)
+        if (from < 0 || count <= 0 || from > available - count) return false
         val w = Writer(sb, centers, ox, oy, sx, sy, rgb)
         if (count == 1) {
             if (radii[from] > 0f) w.dot(from, radii[from] * scale)

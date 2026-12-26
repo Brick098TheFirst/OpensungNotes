@@ -156,6 +156,14 @@ class InfiniteInteraction(
     private val onAngleReadout: (AngleReadout?) -> Unit = {},
 ) {
 
+    /** Change style's next tap, in content coordinates. */
+    var styleApplyHandler: ((Pt) -> Boolean)? = null
+    /** Whether change style is armed; the gesture is intercepted before any tool sees the press. */
+    var styleApplyEnabled: (() -> Boolean)? = null
+    private var styleApplyGesture = false
+    private var styleApplyMoved = false
+    private var styleApplyDownAt = Pt.ZERO
+
     private val choreographer = Choreographer.getInstance()
 
     companion object {
@@ -371,6 +379,48 @@ class InfiniteInteraction(
 
     fun onTouch(e: MotionEvent): Boolean {
         if (touchTakenBack && e.actionMasked != MotionEvent.ACTION_DOWN) return true
+        // A style tap is deferred until lift, and owns the press so it cannot pan, draw, commit
+        // text, dismiss a selection, or turn into a double-tap on the way there.
+        if (styleApplyGesture) {
+            when (e.actionMasked) {
+                MotionEvent.ACTION_MOVE -> {
+                    if (Pt(e.x.toDouble(), e.y.toDouble()).distanceTo(styleApplyDownAt) > TAP_SLOP_PX) {
+                        styleApplyMoved = true
+                    }
+                }
+                MotionEvent.ACTION_UP -> {
+                    val at = Pt(e.x.toDouble(), e.y.toDouble())
+                    val tap = !styleApplyMoved && at.distanceTo(styleApplyDownAt) <= TAP_SLOP_PX
+                    styleApplyGesture = false
+                    tapCandidate = false
+                    if (tap) styleApplyHandler?.invoke(viewport.viewportToContent(at))
+                    mode = CanvasPointerMode.IDLE
+                    setInteractive(false, true)
+                    onViewChanged()
+                    onSelectionChanged()
+                    requestRender()
+                }
+                MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_CANCEL -> {
+                    styleApplyGesture = false
+                    touchTakenBack = true
+                    tapCandidate = false
+                }
+                else -> Unit
+            }
+            return true
+        }
+        if (e.actionMasked == MotionEvent.ACTION_DOWN && styleApplyEnabled?.invoke() == true) {
+            touchTakenBack = false
+            styleApplyGesture = true
+            styleApplyMoved = false
+            styleApplyDownAt = Pt(e.x.toDouble(), e.y.toDouble())
+            drawingPointerId = e.getPointerId(0)
+            tapCandidate = false
+            mode = CanvasPointerMode.IDLE
+            cancelLongPress()
+            stopFling()
+            return true
+        }
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 touchTakenBack = false
@@ -498,6 +548,7 @@ class InfiniteInteraction(
 
     /** Drop any in-flight gesture and stop a glide, so a document swap cannot bleed into the next. */
     fun resetGestureState() {
+        styleApplyGesture = false
         stopFling()
         cancelLongPress()
         longPressPrevTool = null
@@ -904,6 +955,7 @@ class InfiniteInteraction(
     }
 
     private fun abortGesture() {
+        styleApplyGesture = false
         cancelLongPress()
         if (mode == CanvasPointerMode.DRAW) abandonStroke()
         if (mode == CanvasPointerMode.ERASE) endErase()
@@ -981,7 +1033,7 @@ class InfiniteInteraction(
         liveStroke = stroke
         mode = CanvasPointerMode.DRAW
         // Pens and the highlighter arm the snap; a straight-line drag never becomes a shape.
-        dwellEligible = detectShapes() && drawTool.isStroke &&
+        dwellEligible = detectShapes() && drawTool.isStroke && !config.rainbow &&
             !straight && !wandEnabled
         if (dwellEligible) armDwell(Pt(vx, vy))
         onWetStroke(stroke)
@@ -1329,7 +1381,7 @@ class InfiniteInteraction(
      * The topmost item under [content], or null. The index is queried with a slop-sized rect, but
      * whether the press really landed on something is the item's own answer.
      */
-    private fun itemAt(content: Pt): CanvasItem? {
+    internal fun itemAt(content: Pt): CanvasItem? {
         val reach = SelectionMath.PICK_REACH_DP * devicePxPerDp() / viewport.zoom
         val pad = maxOf(TAP_SLOP_PX / viewport.zoom, reach)
         val near = Rect(content.x - pad, content.y - pad, pad * 2, pad * 2)

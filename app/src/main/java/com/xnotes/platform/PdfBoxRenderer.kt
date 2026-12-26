@@ -223,6 +223,8 @@ internal class PdfBoxRenderer(
 
     // Ink as round-capped strokes: the swept disc it is on screen, at a fraction of the bytes.
     override fun fillDiskRibbon(centers: FloatArray, radii: FloatArray, from: Int, count: Int, color: Rgba) {
+        val available = minOf(centers.size / 2, radii.size)
+        if (from < 0 || count <= 0 || from > available - count) return
         val sb = StringBuilder(count * 24 + 64)
         val rgb = doubleArrayOf(color.r / 255.0, color.g / 255.0, color.b / 255.0)
         if (!InkRuns.append(sb, centers, radii, from, count, ox, oy, sx, sy, scaleAbs, rgb)) return
@@ -253,11 +255,73 @@ internal class PdfBoxRenderer(
 
     override fun strokePolyline(points: List<Pt>, pen: Pen) {
         if (points.size < 2) return
+        strokePolylineRange(points, pen, 0, points.size, points.size)
+    }
+
+    override fun strokePolyline(pts: FloatArray, from: Int, count: Int, pen: Pen) {
+        val available = pts.size / 2
+        if (from < 0 || count < 2 || from > available - count) return
+        if (pen.rainbow && pen.rainbowTotalCount > 0) {
+            val total = pen.rainbowTotalCount.coerceIn(from + count, available)
+            val points = List(total) { Pt(pts[2 * it].toDouble(), pts[2 * it + 1].toDouble()) }
+            strokePolylineRange(points, pen, from, count, total)
+        } else {
+            val points = List(count) { Pt(pts[2 * (from + it)].toDouble(), pts[2 * (from + it) + 1].toDouble()) }
+            strokePolylineRange(points, pen, 0, count, count)
+        }
+    }
+
+    private fun strokePolylineRange(
+        points: List<Pt>,
+        pen: Pen,
+        from: Int,
+        count: Int,
+        totalCount: Int,
+    ) {
+        if (pen.rainbow && pen.color.a < 255) {
+            // Segment colours are opaque inside an isolated layer; otherwise overlapping dash
+            // segments would each apply the ink alpha and make the stroke uneven.
+            val run = points.subList(from, from + count)
+            saveLayerAlpha(Rect.bounding(run).outset(pen.width + 4.0), pen.color.a / 255.0)
+            paintPolylineRange(points, pen.copy(color = pen.color.withAlpha(255)), from, count, totalCount)
+            restore()
+            return
+        }
         tag()
         translucent(pen.color) {
+            paintPolylineRange(points, pen, from, count, totalCount)
+        }
+    }
+
+    private fun paintPolylineRange(
+        points: List<Pt>,
+        pen: Pen,
+        from: Int,
+        count: Int,
+        totalCount: Int,
+    ) {
+        if (!pen.rainbow) {
             applyPen(pen)
-            polyPath(points, close = false)
+            polyPath(points.subList(from, from + count), close = false)
             cs.stroke()
+            return
+        }
+        // PDF has no canvas-style linear shader for a stroked path. Colour each segment along
+        // the full centreline, while painting only this run and carrying its dash phase forward.
+        val fractions = com.xnotes.core.stroke.rainbowFractions(points.take(totalCount))
+        var distance = 0.0
+        for (i in from until from + count - 1) {
+            val a = points[i]
+            val b = points[i + 1]
+            val color = com.xnotes.core.stroke.rainbowColor(
+                (fractions[i] + fractions[i + 1]) / 2.0,
+                255,
+            )
+            applyPen(pen.copy(color = color, rainbow = false, dashPhase = pen.dashPhase + distance))
+            cs.moveTo(ux(a.x), uy(a.y))
+            cs.lineTo(ux(b.x), uy(b.y))
+            cs.stroke()
+            distance += kotlin.math.hypot(b.x - a.x, b.y - a.y)
         }
     }
 
@@ -664,7 +728,7 @@ internal class PdfBoxRenderer(
         if (pen.dashed) {
             val on = (pen.dashOn * scaleAbs).toFloat().coerceAtLeast(0.1f)
             val off = (pen.dashGap * scaleAbs).toFloat().coerceAtLeast(0.1f)
-            cs.setLineDashPattern(floatArrayOf(on, off), 0f)
+            cs.setLineDashPattern(floatArrayOf(on, off), (pen.dashPhase * scaleAbs).toFloat())
         } else {
             cs.setLineDashPattern(floatArrayOf(), 0f)
         }

@@ -433,6 +433,7 @@ class DocumentCodec(
             j.name("neon").value(true)
             j.name("neon_strength").value(s.config.neonStrength)
         }
+        if (s.config.rainbow) j.name("rainbow").value(true)
         // Dash runs matter only to the dashed pen, so a plain stroke's config is unchanged.
         if (s.tool == Tool.DASHED) {
             j.name("dash_length").value(s.config.dashLength)
@@ -1378,6 +1379,7 @@ class DocumentCodec(
         var taperMinFactor: Double? = null
         var neon: Boolean? = null
         var neonStrength: Double? = null
+        var rainbow: Boolean? = null
         var dashLength: Double? = null
         var dashGap: Double? = null
         var highlighterAlpha: Double? = null
@@ -1558,6 +1560,7 @@ class DocumentCodec(
             taperMinFactor = c?.taperMinFactor ?: ToolDefaults.LEGACY_TAPER_TIP,
             neon = c?.neon ?: def.neon,
             neonStrength = c?.neonStrength ?: def.neonStrength,
+            rainbow = c?.rainbow ?: def.rainbow,
             dashLength = c?.dashLength ?: def.dashLength,
             dashGap = c?.dashGap ?: def.dashGap,
             // Absent on legacy highlighter strokes -> the historical 0.35, so they reload unchanged.
@@ -1789,6 +1792,7 @@ class DocumentCodec(
                 "taper_min_factor" -> c.taperMinFactor = doubleOrNull(p)
                 "neon" -> c.neon = boolOrNull(p)
                 "neon_strength" -> c.neonStrength = doubleOrNull(p)
+                "rainbow" -> c.rainbow = boolOrNull(p)
                 "dash_length" -> c.dashLength = doubleOrNull(p)
                 "dash_gap" -> c.dashGap = doubleOrNull(p)
                 "highlighter_alpha" -> c.highlighterAlpha = doubleOrNull(p)

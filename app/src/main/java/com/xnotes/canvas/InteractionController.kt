@@ -205,6 +205,14 @@ class InteractionController(
     /** The inline-flow caret controller; TEXT-tool gestures route here (installed by the Editor). */
     var flowText: FlowTextController? = null
 
+    /** Change style's next tap, in content coordinates. The host returns true when it consumes it. */
+    var styleApplyHandler: ((Pt) -> Boolean)? = null
+    /** Whether change style is armed; the gesture is intercepted before any tool sees the press. */
+    var styleApplyEnabled: (() -> Boolean)? = null
+    private var styleApplyGesture = false
+    private var styleApplyMoved = false
+    private var styleApplyDownAt = Pt.ZERO
+
     /** Host hook for tap-to-open PDF links. A finger tap landed on page [pageIndex] at [pageLocal]
      *  (page-local content px). Returns true if it hit a known link and was handled, so the tap is
      *  consumed (skipping the selection-dismiss / fling). The host parses link rects lazily off the
@@ -786,6 +794,45 @@ class InteractionController(
 
     fun onTouch(e: MotionEvent): Boolean {
         if (touchTakenBack && e.actionMasked != MotionEvent.ACTION_DOWN) return true
+        // Change style owns the whole gesture while armed. In particular, do not let its press
+        // become a pan, a text-edit commit, a selection grab, or a double-tap before the lift.
+        if (styleApplyGesture) {
+            when (e.actionMasked) {
+                MotionEvent.ACTION_MOVE -> {
+                    if (Pt(e.x.toDouble(), e.y.toDouble()).distanceTo(styleApplyDownAt) > TAP_SLOP) {
+                        styleApplyMoved = true
+                    }
+                }
+                MotionEvent.ACTION_UP -> {
+                    val at = Pt(e.x.toDouble(), e.y.toDouble())
+                    val tap = !styleApplyMoved && at.distanceTo(styleApplyDownAt) <= TAP_SLOP
+                    styleApplyGesture = false
+                    tapCandidate = false
+                    if (tap) styleApplyHandler?.invoke(state.viewportToContent(at))
+                    mode = PointerMode.IDLE
+                    requestRender()
+                }
+                MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_CANCEL -> {
+                    styleApplyGesture = false
+                    touchTakenBack = true
+                    tapCandidate = false
+                }
+                else -> Unit
+            }
+            return true
+        }
+        if (e.actionMasked == MotionEvent.ACTION_DOWN && styleApplyEnabled?.invoke() == true) {
+            touchTakenBack = false
+            styleApplyGesture = true
+            styleApplyMoved = false
+            styleApplyDownAt = Pt(e.x.toDouble(), e.y.toDouble())
+            drawingPointerId = e.getPointerId(0)
+            tapCandidate = false
+            mode = PointerMode.IDLE
+            cancelLongPress()
+            stopFling()
+            return true
+        }
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 touchTakenBack = false
@@ -1516,7 +1563,7 @@ class InteractionController(
         strokePageIndex = pageIndex
         mode = PointerMode.DRAW
         // Hold-to-shape: ink pens and the highlighter, never on the ruler or under the wand (its ink is ephemeral).
-        dwellEligible = detectShapes && drawTool.isStroke && !straight &&
+        dwellEligible = detectShapes && drawTool.isStroke && !straight && !cfg.rainbow &&
             !snapEngaged && !wandMode
         if (dwellEligible) {
             dwellAnchor = downViewport
@@ -4649,6 +4696,21 @@ class InteractionController(
     /** Styles held from the first [restyleSelection] preview, so a slider drag undoes in one step. */
     private var restyleBaseline: MutableMap<CanvasItem, DrawStyle>? = null
 
+    /** Apply a style to the handwriting under [content], returning false when there is no ink there. */
+    fun applyStyleAt(content: Pt, color: Rgba?, width: Double?, rainbow: Boolean?): Boolean {
+        val pageIndex = state.pageIndexAtContent(content) ?: return false
+        val page = state.document.pages.getOrNull(pageIndex) ?: return false
+        val local = state.toPageSpace(pageIndex, content)
+        val reach = SelectionMath.PICK_REACH_DP * state.devicePxPerDp / state.zoom
+        val item = SelectionMath.pick(page.items, local, reach) {
+            !it.locked && (it is Stroke || it is ShapeItem || it is ConnectorItem)
+        } ?: return false
+        setSelection(listOf(Selected(pageIndex, item)))
+        restyleSelection(color, width, preview = false, rainbow = rainbow)
+        clearSelection()
+        return true
+    }
+
     /**
      * Recolour and/or re-thicken the selection's strokes and shapes. A null [color] or [width]
      * leaves that half of each item's style alone, so a mixed selection can be recoloured without
@@ -4659,16 +4721,16 @@ class InteractionController(
      * off does nothing but close a pending preview, which is how a dismissed popup settles up.
      * No cache repair is needed: a selected item is lifted, so it is drawn live rather than baked.
      */
-    fun restyleSelection(color: Rgba?, width: Double?, preview: Boolean = false) {
+    fun restyleSelection(color: Rgba?, width: Double?, preview: Boolean = false, rainbow: Boolean? = null) {
         if (selection.isEmpty()) return
         val baseline = restyleBaseline ?: HashMap<CanvasItem, DrawStyle>().also { map ->
             for (s in selection) DrawStyle.of(s.item)?.let { map[s.item] = it }
         }
         restyleBaseline = if (preview) baseline else null
-        if (color != null || width != null) {
+        if (color != null || width != null || rainbow != null) {
             for (s in selection) {
                 val current = DrawStyle.of(s.item) ?: continue
-                DrawStyle(color ?: current.color, width ?: current.width).applyTo(s.item)
+                DrawStyle(color ?: current.color, width ?: current.width, rainbow).applyTo(s.item)
             }
         }
         if (!preview) {
@@ -5242,6 +5304,7 @@ class InteractionController(
      * new document at (or believing it is at) its bottom, spuriously arming add-page on first scroll.
      */
     fun resetGestureState() {
+        styleApplyGesture = false
         stopFling()
         stopPageFlipAnimation()
         state.flipOffsetX = 0.0
@@ -5391,6 +5454,7 @@ class InteractionController(
     }
 
     private fun abortGesture() {
+        styleApplyGesture = false
         cancelLongPress()
         cancelDwell()
         dwellEligible = false
