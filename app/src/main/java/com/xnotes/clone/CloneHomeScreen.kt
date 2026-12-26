@@ -360,7 +360,7 @@ internal fun CloneHomeScreen(
                     tokens = tokens,
                     homeMode = homeMode,
                     data = data.value,
-                    pinnedUris = data?.pinnedUris.orEmpty(),
+                    pinnedUris = data.value?.pinnedUris.orEmpty(),
                 locations = locations,
                 query = query,
                 searchOpen = searchOpen,
