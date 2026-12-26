@@ -95,6 +95,8 @@ fun InfiniteToolbar(
                 ClosePaneButton(it)
                 BarEndGap()
             }
+            CanvasSettingsButton(editor, owner, fullscreen, onToggleFullscreen)
+            BarEndGap()
         },
     ) {
         val sections = editor.toolbarLayout.visibleSections
@@ -130,6 +132,7 @@ fun InfiniteToolbar(
                                     glideKey = glideKeyOf(tool),
                                     hint = if (armed && configurable) stringResource(R.string.tip_tap_for_settings) else null,
                                 ) {
+                                    LaserPointer.disable()
                                     when {
                                         tool == Tool.ERASER && editor.tool == tool -> eraserOpen = true
                                         tool == Tool.SHAPE && editor.tool == tool -> shapeOpen = true
@@ -185,6 +188,12 @@ fun InfiniteToolbar(
                     ToolbarItem.PENCILCASE ->
                         PencilcaseButton(owner)
 
+                    ToolbarItem.LASER -> ToolbarIcon(
+                        XnotesIcons.laserPointer,
+                        stringResource(R.string.tool_laser_pointer),
+                        active = LaserPointer.enabled,
+                    ) { LaserPointer.toggle() }
+
                     ToolbarItem.TIMER, ToolbarItem.POMODORO, ToolbarItem.STOPWATCH, ToolbarItem.CAST ->
                         TrayToolButton(owner.tray, item)
 
@@ -198,9 +207,6 @@ fun InfiniteToolbar(
                 }
             }
         }
-        if (sections.isNotEmpty()) Separator()
-        CanvasSettingsButton(editor, owner, fullscreen, onToggleFullscreen)
-
         if (!LocalBar.current.vertical) editor.renderFailure?.let {
             Separator()
             Label(stringResource(R.string.gl_unavailable))

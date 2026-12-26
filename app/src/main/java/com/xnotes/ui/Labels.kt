@@ -159,6 +159,7 @@ val ToolbarItem.labelRes: Int
         ToolbarItem.CAST -> R.string.tray_cast
         ToolbarItem.COLORS -> R.string.toolbar_colours
         ToolbarItem.PENCILCASE -> R.string.toolbar_pencilcase
+        ToolbarItem.LASER -> R.string.tool_laser_pointer
     }
 
 @get:StringRes

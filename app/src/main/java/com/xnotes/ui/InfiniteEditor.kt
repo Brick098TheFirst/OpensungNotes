@@ -510,6 +510,7 @@ class InfiniteEditor(context: Context, private val textMeasurer: com.xnotes.plat
     private var toolBeforeSelect: Tool? = null
 
     fun armTool(next: Tool) {
+        LaserPointer.disable()
         cancelStyleApply()
         commitText()
         // Leaving the selection tools drops the selection, so its chrome cannot linger over ink.
@@ -1745,7 +1746,7 @@ class InfiniteEditor(context: Context, private val textMeasurer: com.xnotes.plat
     var toolbarColors by mutableStateOf(InkPalette.dark)
     var activeColorIndex by mutableStateOf(0)
     var recentColors by mutableStateOf<List<Rgba>>(emptyList())
-    var toolbarColorCount by mutableStateOf(5)
+    var toolbarColorCount by mutableStateOf(4)
 
     /** How this bar is arranged, handed over by the host, which owns the settings file. */
     var toolbarLayout by mutableStateOf(com.xnotes.core.tools.ToolbarLayout.CANVAS_DEFAULT)

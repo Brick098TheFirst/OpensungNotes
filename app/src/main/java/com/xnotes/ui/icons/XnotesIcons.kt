@@ -74,6 +74,13 @@ object XnotesIcons {
         "M3 21v-3l9-9",
         "M15 6l3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z",
     )
+    // A small pointer pen with its beam ending in a dot; deliberately unlike the lasso glyph.
+    val laserPointer = icon(
+        "M15 3l6 6-4 4-6-6z",
+        "M13 5l6 6",
+        "M9 9 3 15v6h6l6-6",
+        circle(3.0, 21.0, 1.0),
+    )
     val pan = icon("M5 9 2 12l3 3", "M9 5l3-3 3 3", "M15 19l-3 3-3-3", "M19 9l3 3-3 3", "M2 12h20", "M12 2v20")
     // Rectangle selection, drawn like the lasso: a box in marching ants.
     val select = icon(

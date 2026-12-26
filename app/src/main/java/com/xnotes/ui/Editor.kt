@@ -722,7 +722,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         private set
     private var otherSwatches = InkPalette.light
     private var swatchesDark = true
-    var toolbarColorCount by mutableStateOf(5)
+    var toolbarColorCount by mutableStateOf(4)
         private set
     var toolbarLayout by mutableStateOf(ToolbarLayout.DEFAULT)
     var selectionBarLayout by mutableStateOf(com.xnotes.core.tools.SelectionBarLayout.DEFAULT)
@@ -8861,6 +8861,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     // --- tools & colour ---
 
     fun selectTool(t: Tool) {
+        LaserPointer.disable()
         cancelStyleApply()
         // The markup tool marks a PDF's text: a note without one gets Pan, and the next with one gets it back.
         markupResting = t == Tool.MARKUP && !hasPdf

@@ -58,7 +58,10 @@ enum class ToolbarItem(val id: String) {
     TIMER("timer"),
     POMODORO("pomodoro"),
     STOPWATCH("stopwatch"),
-    CAST("cast");
+    CAST("cast"),
+
+    /** A transient red-dot pointer; it never becomes a document tool or saved stroke. */
+    LASER("laser_pointer");
 
     companion object {
         fun fromId(id: String?): ToolbarItem? = entries.firstOrNull { it.id == id }
@@ -170,6 +173,7 @@ data class ToolbarLayout(val sections: List<ToolbarSection>) {
             ToolbarItem.MARGINS to ToolbarItem.READER,
             ToolbarItem.VIEW to ToolbarItem.MARGINS,
             ToolbarItem.CAST to ToolbarItem.STOPWATCH,
+            ToolbarItem.LASER to ToolbarItem.REDO,
         )
 
         /** Items that join the bar hidden, both in [DEFAULT] and when added to a stored layout. */
@@ -189,24 +193,38 @@ data class ToolbarLayout(val sections: List<ToolbarSection>) {
             ToolbarItem.PAN, ToolbarItem.SELECT, ToolbarItem.WAND, ToolbarItem.INSERT_SPACE,
             ToolbarItem.TAPE, ToolbarItem.SHAPE, ToolbarItem.TEXT_BOX,
             ToolbarItem.IMAGE, ToolbarItem.COLORS, ToolbarItem.PENCILCASE, ToolbarItem.UNDO, ToolbarItem.REDO,
-            ToolbarItem.TIMER, ToolbarItem.POMODORO, ToolbarItem.STOPWATCH, ToolbarItem.CAST,
+            ToolbarItem.TIMER, ToolbarItem.POMODORO, ToolbarItem.STOPWATCH, ToolbarItem.CAST, ToolbarItem.LASER,
         )
 
         /** Everything the paged bar can hold: the whole enum. Page, zoom and view settings live behind the gear on both bars. */
         val NOTE_ITEMS: Set<ToolbarItem> = ToolbarItem.entries.toSet()
 
+        /** The requested visible note-bar controls. The other existing controls stay available hidden. */
+        private val REQUESTED_VISIBLE = setOf(
+            ToolbarItem.TEXT, ToolbarItem.PEN, ToolbarItem.HIGHLIGHTER, ToolbarItem.ERASER, ToolbarItem.SELECT,
+            ToolbarItem.COLORS, ToolbarItem.SHAPE, ToolbarItem.UNDO, ToolbarItem.REDO, ToolbarItem.LASER,
+            ToolbarItem.IMAGE,
+        )
+
+        /** The visible sequence written by the previous default, used only for a one-time layout migration. */
+        private val LEGACY_VISIBLE_IDS = listOf(
+            "home", "sidebar", "pen", "highlighter", "eraser", "pan", "pencilcase", "select",
+            "insert_space", "screenshot", "wand", "tape", "shape", "ruler", "text", "text_box",
+            "markup", "image", "table", "colors", "undo", "redo", "search",
+        )
+
         /** The note bar as it ships; the gear after it is always on the bar, not part of the layout. */
-        val DEFAULT: ToolbarLayout = of(
-            listOf(ToolbarItem.HOME),
-            listOf(ToolbarItem.SIDEBAR),
-            listOf(ToolbarItem.PEN, ToolbarItem.HIGHLIGHTER, ToolbarItem.ERASER),
-            listOf(ToolbarItem.PAN, ToolbarItem.PENCILCASE, ToolbarItem.SELECT, ToolbarItem.INSERT_SPACE, ToolbarItem.SCREENSHOT),
-            listOf(ToolbarItem.WAND, ToolbarItem.TAPE, ToolbarItem.SHAPE, ToolbarItem.RULER, ToolbarItem.TEXT, ToolbarItem.TEXT_BOX, ToolbarItem.MARKUP),
-            listOf(ToolbarItem.IMAGE, ToolbarItem.TABLE),
-            listOf(ToolbarItem.COLORS),
-            listOf(ToolbarItem.UNDO, ToolbarItem.REDO),
-            listOf(ToolbarItem.SEARCH, ToolbarItem.ADD_PAGE, ToolbarItem.READER, ToolbarItem.MARGINS, ToolbarItem.VIEW),
-            listOf(ToolbarItem.TIMER, ToolbarItem.POMODORO, ToolbarItem.STOPWATCH, ToolbarItem.CAST),
+        val DEFAULT: ToolbarLayout = requestedOf(
+            listOf(ToolbarItem.TEXT, ToolbarItem.PEN, ToolbarItem.HIGHLIGHTER, ToolbarItem.ERASER, ToolbarItem.SELECT),
+            listOf(ToolbarItem.COLORS, ToolbarItem.SHAPE, ToolbarItem.UNDO, ToolbarItem.REDO, ToolbarItem.LASER),
+            listOf(ToolbarItem.IMAGE),
+            listOf(
+                ToolbarItem.HOME, ToolbarItem.SIDEBAR, ToolbarItem.PAN, ToolbarItem.READER,
+                ToolbarItem.SCREENSHOT, ToolbarItem.WAND, ToolbarItem.TAPE, ToolbarItem.RULER,
+                ToolbarItem.TEXT_BOX, ToolbarItem.MARKUP, ToolbarItem.TABLE, ToolbarItem.SEARCH,
+                ToolbarItem.PENCILCASE, ToolbarItem.INSERT_SPACE, ToolbarItem.ADD_PAGE, ToolbarItem.MARGINS,
+                ToolbarItem.VIEW, ToolbarItem.TIMER, ToolbarItem.POMODORO, ToolbarItem.STOPWATCH, ToolbarItem.CAST,
+            ),
         )
 
         /** Mirrors the hardcoded canvas bar (see InfiniteToolbar.kt). */
@@ -217,12 +235,20 @@ data class ToolbarLayout(val sections: List<ToolbarSection>) {
             listOf(ToolbarItem.WAND, ToolbarItem.TAPE, ToolbarItem.SHAPE, ToolbarItem.TEXT_BOX),
             listOf(ToolbarItem.IMAGE),
             listOf(ToolbarItem.COLORS),
-            listOf(ToolbarItem.UNDO, ToolbarItem.REDO),
+            listOf(ToolbarItem.UNDO, ToolbarItem.REDO, ToolbarItem.LASER),
             listOf(ToolbarItem.TIMER, ToolbarItem.POMODORO, ToolbarItem.STOPWATCH, ToolbarItem.CAST),
         )
 
         private fun of(vararg groups: List<ToolbarItem>): ToolbarLayout =
             ToolbarLayout(groups.map { g -> ToolbarSection(g.map { ToolbarEntry(it, it !in HIDDEN_BY_DEFAULT) }) })
+
+        private fun requestedOf(vararg groups: List<ToolbarItem>): ToolbarLayout =
+            ToolbarLayout(groups.map { g -> ToolbarSection(g.map { ToolbarEntry(it, it in REQUESTED_VISIBLE) }) })
+
+        /** Whether [rawSections] is the exact visible sequence written by the previous default. */
+        fun isLegacyDefault(rawSections: List<List<Pair<String, Boolean>>>): Boolean =
+            rawSections.flatten().none { it.first == ToolbarItem.LASER.id } &&
+                rawSections.flatMap { raw -> raw.filter { it.second }.map { it.first } } == LEGACY_VISIBLE_IDS
 
         /**
          * Build from raw (id, visible) pairs per section as read from storage: ids outside [among]
@@ -236,6 +262,9 @@ data class ToolbarLayout(val sections: List<ToolbarSection>) {
             fallback: ToolbarLayout = DEFAULT,
         ): ToolbarLayout {
             if (rawSections.isEmpty()) return fallback
+            // Settings has always persisted the old default, so changing only DEFAULT would leave
+            // existing installs with the old icons. Migrate that exact sequence, not a custom bar.
+            if (among == NOTE_ITEMS && fallback == DEFAULT && isLegacyDefault(rawSections)) return DEFAULT
             val seen = LinkedHashSet<ToolbarItem>()
             val sections = rawSections.map { raw ->
                 ToolbarSection(
