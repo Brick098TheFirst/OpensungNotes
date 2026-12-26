@@ -1504,8 +1504,8 @@
     <string name="sync_once_a_day">Раз на день</string>
     <string name="sync_never">Ніколи</string>
     <string name="sync_both_ways">В обидва боки</string>
-    <string name="sync_direction_up">Sponka у %1$s</string>
-    <string name="sync_direction_down">%1$s у Sponka</string>
+    <string name="sync_direction_up">OpenSung Notes у %1$s</string>
+    <string name="sync_direction_down">%1$s у OpenSung Notes</string>
     <string name="sync_none_off">Немає - вимкнено</string>
     <string name="sync_start_setup">Почати налаштування</string>
     <string name="sync_setup_title">Налаштувати хмарну синхронізацію</string>
@@ -1543,7 +1543,7 @@
     <string name="sync_sign_in_failed">Не вдалося увійти</string>
     <string name="sync_sign_in">Увійти</string>
     <string name="sync_gdrive_notice_title">Доступ до Google Диска</string>
-    <string name="sync_gdrive_notice">Sponka бачить лише нотатки, які синхронізувала сама. Файли, додані на Google Диск напряму, у браузері чи в застосунку Диск, у Sponka не з\'являться.</string>
+    <string name="sync_gdrive_notice">OpenSung Notes бачить лише нотатки, які синхронізувала сама. Файли, додані на Google Диск напряму, у браузері чи в застосунку Диск, у OpenSung Notes не з\'являться.</string>
     <string name="sync_gdrive_hint">n-notes бачить лише папки й файли, які створив сам, тож виберіть або створіть папку синхронізації тут.</string>
     <string name="sync_email">Електронна пошта</string>
     <string name="sync_password">Пароль</string>
@@ -1647,7 +1647,7 @@
     <string name="working">Працюю...</string>
     <string name="download">Завантажити</string>
     <string name="failed_reason">Помилка: %1$s</string>
-    <string name="update_intro">Перевірити на GitHub наявність нового випуску Sponka.</string>
+    <string name="update_intro">Перевірити на GitHub наявність нового випуску OpenSung Notes.</string>
     <string name="update_check_on_startup">Перевіряти оновлення під час запуску застосунку</string>
     <string name="update_check_failed">Не вдалося перевірити оновлення</string>
     <string name="update_check">Перевірити оновлення</string>
@@ -1659,11 +1659,11 @@
     <string name="update_view_release">Переглянути випуск</string>
     <string name="release_notes">Примітки до випуску</string>
     <string name="update_available">Доступне оновлення</string>
-    <string name="update_is_out">Вийшла Sponka %1$s.</string>
+    <string name="update_is_out">Вийшла OpenSung Notes %1$s.</string>
     <string name="update_later">Пізніше</string>
     <string name="update_turn_off">Вимкнути</string>
-    <string name="update_on_play">У Google Play є новіша версія Sponka.</string>
-    <string name="update_ready">Оновлення готове. Перезапустіть Sponka, щоб завершити його.</string>
+    <string name="update_on_play">У Google Play є новіша версія OpenSung Notes.</string>
+    <string name="update_ready">Оновлення готове. Перезапустіть OpenSung Notes, щоб завершити його.</string>
     <string name="update_restart">Перезапустити</string>
     <string name="sync_syncing_progress">Синхронізація %1$s</string>
     <string name="sync_not_synced_yet">%1$s: ще не синхронізовано</string>
@@ -1680,7 +1680,7 @@
     <string name="close">Закрити</string>
     <string name="sync_found_by">Знайдено через %1$s у %2$s</string>
     <string name="about_fork_tagline">Змінена версія xnotes, застосунку для рукописних нотаток і ескізів на Android. Раніше n-notes.</string>
-    <string name="help_make_n_notes_better">Допоможіть зробити Sponka кращою</string>
+    <string name="help_make_n_notes_better">Допоможіть зробити OpenSung Notes кращою</string>
     <string name="about_team">Команда</string>
     <string name="about_special_thanks">Особлива подяка</string>
     <string name="about_help_docs">Довідка та документація</string>
@@ -1696,9 +1696,9 @@
     <string name="about_role_manager">Менеджер проєкту</string>
     <string name="about_role_xnotes">Автор xnotes</string>
     <string name="about_role_tester">Тестувальник/Автор issues</string>
-    <string name="ocr_unavailable_fdroid">Розпізнавання рукописного тексту та формул немає у версії з F-Droid, бо F-Droid не дозволяє потрібні для нього бібліотеки. Щоб ним користуватися, встановіть Sponka з GitHub або з Google Play.</string>
-    <string name="ocr_get_github">Завантажити Sponka з GitHub</string>
-    <string name="ocr_get_play">Завантажити Sponka з Google Play</string>
+    <string name="ocr_unavailable_fdroid">Розпізнавання рукописного тексту та формул немає у версії з F-Droid, бо F-Droid не дозволяє потрібні для нього бібліотеки. Щоб ним користуватися, встановіть OpenSung Notes з GitHub або з Google Play.</string>
+    <string name="ocr_get_github">Завантажити OpenSung Notes з GitHub</string>
+    <string name="ocr_get_play">Завантажити OpenSung Notes з Google Play</string>
     <string name="ocr_recognizing_handwriting">Розпізнавання рукописного тексту...</string>
     <string name="ocr_handwriting_failed">Не вдалося розпізнати рукописний текст: %1$s</string>
     <string name="ocr_no_text">Текст не розпізнано</string>
@@ -1798,9 +1798,9 @@
     <string name="tab_options">Параметри вкладки</string>
     <string name="preview_background">Змінити тло перегляду</string>
     <string name="view_show_unsupported">Показувати непідтримувані файли</string>
-    <string name="pref_show_unsupported">Показувати файли, які Sponka не може відкрити</string>
+    <string name="pref_show_unsupported">Показувати файли, які OpenSung Notes не може відкрити</string>
     <string name="unsupported_file_title">Непідтримуваний файл</string>
-    <string name="unsupported_file_body">%1$s не можна відкрити в Sponka.</string>
+    <string name="unsupported_file_body">%1$s не можна відкрити в OpenSung Notes.</string>
     <string name="open_in_split">Відкрити в розділеному екрані</string>
     <string name="close_split">Закрити розділений екран</string>
     <string name="unsplit_tab">Об\'єднати</string>

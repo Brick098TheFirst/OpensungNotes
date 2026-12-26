@@ -1487,8 +1487,8 @@
     <string name="sync_once_a_day">Jednou denně</string>
     <string name="sync_never">Nikdy</string>
     <string name="sync_both_ways">Oběma směry</string>
-    <string name="sync_direction_up">Z Sponka do služby %1$s</string>
-    <string name="sync_direction_down">Ze služby %1$s do Sponka</string>
+    <string name="sync_direction_up">Z OpenSung Notes do služby %1$s</string>
+    <string name="sync_direction_down">Ze služby %1$s do OpenSung Notes</string>
     <string name="sync_none_off">Žádná - vypnuto</string>
     <string name="sync_start_setup">Spustit nastavení</string>
     <string name="sync_setup_title">Nastavit cloudovou synchronizaci</string>
@@ -1526,7 +1526,7 @@
     <string name="sync_sign_in_failed">Přihlášení se nezdařilo</string>
     <string name="sync_sign_in">Přihlásit se</string>
     <string name="sync_gdrive_notice_title">Přístup ke Google Disku</string>
-    <string name="sync_gdrive_notice">Sponka vidí jen poznámky, které sama synchronizovala. Soubory, které na Google Disk přidáte přímo, v prohlížeči nebo v aplikaci Disk, se ve Sponce nezobrazí.</string>
+    <string name="sync_gdrive_notice">OpenSung Notes vidí jen poznámky, které sama synchronizovala. Soubory, které na Google Disk přidáte přímo, v prohlížeči nebo v aplikaci Disk, se ve Sponce nezobrazí.</string>
     <string name="sync_gdrive_hint">n-notes vidí jen složky a soubory, které samo vytvořilo, takže složku pro synchronizaci vyber nebo vytvoř tady.</string>
     <string name="sync_email">E-mail</string>
     <string name="sync_password">Heslo</string>
@@ -1647,7 +1647,7 @@
     <string name="working">Pracuji...</string>
     <string name="download">Stáhnout</string>
     <string name="failed_reason">Selhalo: %1$s</string>
-    <string name="update_intro">Zkontroluje na GitHubu, jestli je k dispozici novější verze Sponka.</string>
+    <string name="update_intro">Zkontroluje na GitHubu, jestli je k dispozici novější verze OpenSung Notes.</string>
     <string name="update_check_on_startup">Kontrolovat aktualizace při spuštění aplikace</string>
     <string name="update_check_failed">Kontrola aktualizací se nezdařila</string>
     <string name="update_check">Zkontrolovat aktualizace</string>
@@ -1659,10 +1659,10 @@
     <string name="update_view_release">Zobrazit vydání</string>
     <string name="release_notes">Poznámky k vydání</string>
     <string name="update_available">Dostupná aktualizace</string>
-    <string name="update_is_out">Vyšlo Sponka %1$s.</string>
+    <string name="update_is_out">Vyšlo OpenSung Notes %1$s.</string>
     <string name="update_later">Později</string>
     <string name="update_turn_off">Vypnout</string>
-    <string name="update_on_play">Na Google Play je novější Sponka.</string>
+    <string name="update_on_play">Na Google Play je novější OpenSung Notes.</string>
     <string name="update_ready">Aktualizace je připravená. Restartujte Sponku, aby se dokončila.</string>
     <string name="update_restart">Restartovat</string>
     <string name="sync_syncing_progress">Synchronizace %1$s</string>
@@ -1680,7 +1680,7 @@
     <string name="close">Zavřít</string>
     <string name="sync_found_by">Zjištěno na zařízení %1$s, %2$s</string>
     <string name="about_fork_tagline">Upravený fork xnotes, aplikace pro ručně psané poznámky a skicování pro Android. Dříve n-notes.</string>
-    <string name="help_make_n_notes_better">Pomoz vylepšit Sponka</string>
+    <string name="help_make_n_notes_better">Pomoz vylepšit OpenSung Notes</string>
     <string name="about_team">Tým</string>
     <string name="about_special_thanks">Zvláštní poděkování</string>
     <string name="about_help_docs">Nápověda a dokumentace</string>
@@ -1798,7 +1798,7 @@
     <string name="tab_options">Možnosti karty</string>
     <string name="preview_background">Přepnout pozadí náhledu</string>
     <string name="view_show_unsupported">Zobrazit nepodporované soubory</string>
-    <string name="pref_show_unsupported">Zobrazit soubory, které Sponka neumí otevřít</string>
+    <string name="pref_show_unsupported">Zobrazit soubory, které OpenSung Notes neumí otevřít</string>
     <string name="unsupported_file_title">Nepodporovaný soubor</string>
     <string name="unsupported_file_body">Soubor %1$s nelze ve Sponce otevřít.</string>
     <string name="open_in_split">Otevřít v rozdělené obrazovce</string>

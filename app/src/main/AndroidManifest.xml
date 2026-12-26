@@ -119,21 +119,6 @@
             </intent-filter>
         </activity-alias>
 
-        <!-- Opt-in UI study. The original Sponka launcher above is unchanged. -->
-        <activity
-            android:name=".ClonePreviewActivity"
-            android:exported="true"
-            android:label="@string/clone_preview_app_name"
-            android:theme="@style/Theme.Xnotes.Splash"
-            android:hardwareAccelerated="true"
-            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|density|uiMode"
-            android:windowSoftInputMode="adjustResize">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
-
         <service
             android:name=".platform.PdfExportService"
             android:exported="false"

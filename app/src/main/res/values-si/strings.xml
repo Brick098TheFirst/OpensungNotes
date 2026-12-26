@@ -1508,8 +1508,8 @@
     <string name="sync_once_a_day">දිනකට වරක්</string>
     <string name="sync_never">කිසිදා නැත</string>
     <string name="sync_both_ways">දෙපසටම</string>
-    <string name="sync_direction_up">Sponka සිට %1$s වෙත</string>
-    <string name="sync_direction_down">%1$s සිට Sponka වෙත</string>
+    <string name="sync_direction_up">OpenSung Notes සිට %1$s වෙත</string>
+    <string name="sync_direction_down">%1$s සිට OpenSung Notes වෙත</string>
     <string name="sync_none_off">කිසිවක් නැත - අක්‍රියයි</string>
     <string name="sync_start_setup">සැකසීම අරඹන්න</string>
     <string name="sync_setup_title">වලාකුළු සමමුහුර්තය සකසන්න</string>
@@ -1547,7 +1547,7 @@
     <string name="sync_sign_in_failed">පුරනය වීම අසාර්ථකයි</string>
     <string name="sync_sign_in">පුරනය වන්න</string>
     <string name="sync_gdrive_notice_title">Google Drive ප්‍රවේශය</string>
-    <string name="sync_gdrive_notice">Sponka හට දැකිය හැක්කේ එයම සමමුහුර්ත කළ සටහන් පමණි. ඔබ බ්‍රව්සරයේ හෝ Drive යෙදුමේ සෘජුවම Google Drive වෙත එක් කරන ගොනු Sponka හි නොපෙන්වයි.</string>
+    <string name="sync_gdrive_notice">OpenSung Notes හට දැකිය හැක්කේ එයම සමමුහුර්ත කළ සටහන් පමණි. ඔබ බ්‍රව්සරයේ හෝ Drive යෙදුමේ සෘජුවම Google Drive වෙත එක් කරන ගොනු OpenSung Notes හි නොපෙන්වයි.</string>
     <string name="sync_gdrive_hint">n-notes හට දැකිය හැක්කේ එයම සෑදූ ෆෝල්ඩර සහ ගොනු පමණි, එබැවින් සමමුහුර්ත ෆෝල්ඩරය මෙහි තෝරන්න හෝ සාදන්න.</string>
     <string name="sync_email">ඊමේල්</string>
     <string name="sync_password">මුරපදය</string>
@@ -1651,7 +1651,7 @@
     <string name="working">ක්‍රියාත්මක වෙමින්...</string>
     <string name="download">බාගත කරන්න</string>
     <string name="failed_reason">අසාර්ථකයි: %1$s</string>
-    <string name="update_intro">නවතම Sponka නිකුතුවක් සඳහා GitHub පරීක්ෂා කරන්න.</string>
+    <string name="update_intro">නවතම OpenSung Notes නිකුතුවක් සඳහා GitHub පරීක්ෂා කරන්න.</string>
     <string name="update_check_on_startup">යෙදුම ආරම්භ වන විට යාවත්කාලීන පරීක්ෂා කරන්න</string>
     <string name="update_check_failed">යාවත්කාලීන පරීක්ෂාව අසාර්ථකයි</string>
     <string name="update_check">යාවත්කාලීන පරීක්ෂා කරන්න</string>
@@ -1663,11 +1663,11 @@
     <string name="update_view_release">නිකුතුව බලන්න</string>
     <string name="release_notes">නිකුතු සටහන්</string>
     <string name="update_available">යාවත්කාලීනයක් ඇත</string>
-    <string name="update_is_out">Sponka %1$s නිකුත් වී ඇත.</string>
+    <string name="update_is_out">OpenSung Notes %1$s නිකුත් වී ඇත.</string>
     <string name="update_later">පසුව</string>
     <string name="update_turn_off">අක්‍රිය කරන්න</string>
-    <string name="update_on_play">Google Play හි නවතම Sponka ඇත.</string>
-    <string name="update_ready">යාවත්කාලීනය සූදානම්. එය අවසන් කිරීමට Sponka යළි අරඹන්න.</string>
+    <string name="update_on_play">Google Play හි නවතම OpenSung Notes ඇත.</string>
+    <string name="update_ready">යාවත්කාලීනය සූදානම්. එය අවසන් කිරීමට OpenSung Notes යළි අරඹන්න.</string>
     <string name="update_restart">යළි අරඹන්න</string>
     <string name="sync_syncing_progress">%1$s සමමුහුර්ත කරමින්</string>
     <string name="sync_not_synced_yet">%1$s: තවම සමමුහුර්ත කර නැත</string>
@@ -1682,7 +1682,7 @@
     <string name="close">වසන්න</string>
     <string name="sync_found_by">%2$s හි %1$s විසින් සොයා ගන්නා ලදී</string>
     <string name="about_fork_tagline">Android සඳහා අත් අකුරු සටහන් සහ සිතුවම් යෙදුමක් වන xnotes හි අභිරුචිකරණය කළ fork එකක්. කලින් n-notes ලෙස හැඳින්විණි.</string>
-    <string name="help_make_n_notes_better">Sponka වඩා හොඳ කිරීමට උදව් කරන්න</string>
+    <string name="help_make_n_notes_better">OpenSung Notes වඩා හොඳ කිරීමට උදව් කරන්න</string>
     <string name="about_team">කණ්ඩායම</string>
     <string name="about_special_thanks">විශේෂ ස්තූතිය</string>
     <string name="about_help_docs">උදව් සහ ලේඛන</string>
@@ -1698,9 +1698,9 @@
     <string name="about_role_manager">ව්‍යාපෘති කළමනාකරු</string>
     <string name="about_role_xnotes">xnotes කතෘ</string>
     <string name="about_role_tester">පරීක්ෂක/ගැටලු වාර්තාකරු</string>
-    <string name="ocr_unavailable_fdroid">F-Droid අනුවාදයේ අත් අකුරු සහ ගණිත හඳුනාගැනීම නැත, මන්ද ඒවාට අවශ්‍ය පුස්තකාලවලට F-Droid ඉඩ නොදේ. ඒවා භාවිත කිරීමට, GitHub හෝ Google Play වෙතින් Sponka ස්ථාපනය කරන්න.</string>
-    <string name="ocr_get_github">GitHub වෙතින් Sponka ලබා ගන්න</string>
-    <string name="ocr_get_play">Google Play හි Sponka ලබා ගන්න</string>
+    <string name="ocr_unavailable_fdroid">F-Droid අනුවාදයේ අත් අකුරු සහ ගණිත හඳුනාගැනීම නැත, මන්ද ඒවාට අවශ්‍ය පුස්තකාලවලට F-Droid ඉඩ නොදේ. ඒවා භාවිත කිරීමට, GitHub හෝ Google Play වෙතින් OpenSung Notes ස්ථාපනය කරන්න.</string>
+    <string name="ocr_get_github">GitHub වෙතින් OpenSung Notes ලබා ගන්න</string>
+    <string name="ocr_get_play">Google Play හි OpenSung Notes ලබා ගන්න</string>
     <string name="ocr_recognizing_handwriting">අත් අකුරු හඳුනා ගනිමින්...</string>
     <string name="ocr_handwriting_failed">අත් අකුරු හඳුනාගැනීම අසාර්ථකයි: %1$s</string>
     <string name="ocr_no_text">පෙළක් හඳුනා නොගත්තා</string>
@@ -1802,9 +1802,9 @@
     <string name="tab_options">ටැබ් විකල්ප</string>
     <string name="preview_background">පෙරදසුන් පසුබිම මාරු කරන්න</string>
     <string name="view_show_unsupported">සහාය නොදක්වන ගොනු පෙන්වන්න</string>
-    <string name="pref_show_unsupported">Sponka හට විවෘත කළ නොහැකි ගොනු පෙන්වන්න</string>
+    <string name="pref_show_unsupported">OpenSung Notes හට විවෘත කළ නොහැකි ගොනු පෙන්වන්න</string>
     <string name="unsupported_file_title">සහාය නොදක්වන ගොනුව</string>
-    <string name="unsupported_file_body">%1$s Sponka හි විවෘත කළ නොහැක.</string>
+    <string name="unsupported_file_body">%1$s OpenSung Notes හි විවෘත කළ නොහැක.</string>
     <string name="open_in_split">බෙදුම් තිරයේ විවෘත කරන්න</string>
     <string name="close_split">බෙදුම් තිරය වසන්න</string>
     <string name="unsplit_tab">බෙදීම ඉවත් කරන්න</string>

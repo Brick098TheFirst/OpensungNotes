@@ -58,7 +58,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -93,6 +95,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -104,6 +107,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import com.xnotes.R
+import com.xnotes.clone.ClonePreviewScreen
 import com.xnotes.platform.PdfOpenError
 import com.xnotes.sync.SyncManager
 import com.xnotes.ui.CanvasToastPill
@@ -227,6 +231,14 @@ class EditorActivity : ComponentActivity() {
         setContent {
             val context = LocalContext.current
             val ed = remember { Editor(context).also { editor = it } }
+            // The OpenSung Notes interface is the default. External files use the classic screen
+            // so their existing import flows remain intact; onboarding overlays either interface.
+            var opensungUi by remember {
+                mutableStateOf(pendingImport.isEmpty() && pendingPreview == null)
+            }
+            LaunchedEffect(pendingImport, pendingPreview) {
+                if (pendingImport.isNotEmpty() || pendingPreview != null) opensungUi = false
+            }
             LaunchedEffect(ed.fullscreen) { applyFullscreen(ed.fullscreen) }
             KeepScreenOn(ed, userActiveAt)
             // Re-arm the periodic cloud sync to match the saved preferences.
@@ -239,7 +251,9 @@ class EditorActivity : ComponentActivity() {
                     if (ed.shownUri?.let { com.xnotes.ui.isPreviewUri(it) } == true) ed.goHome()
                     ed.dropPreviews(context)
                 }
-                if (starting && ed.preferences.startsOn == "home") ed.leaveRestoredCanvas()
+                // The researched main menu is the launch surface; classic mode can still reopen
+                // the last note from the original editor afterwards.
+                if (starting && pendingImport.isEmpty() && pendingPreview == null) ed.goHomeAll()
                 com.xnotes.platform.PdfExports.resume() // PDFs the last run left with pages behind, or half copied
                 ready = true
                 ed.prewarmBackstage() // warm recents/explorer caches so the first backstage open is instant
@@ -248,23 +262,51 @@ class EditorActivity : ComponentActivity() {
                 CompositionLocalProvider(com.xnotes.ui.LocalToolbarLook provides ed.toolbarLook, com.xnotes.ui.LocalSliderButtons provides ed.sliderButtons, com.xnotes.ui.glass.LocalGlassLook provides ed.glassLook) {
                     Box(modifier = Modifier.fillMaxSize()) {
                         if (ready) {
-                            EditorScreen(
-                                ed,
-                                fullscreen = ed.fullscreen,
-                                onToggleFullscreen = ed::toggleFullscreen,
-                                importUris = pendingImport,
-                                onImportConsumed = { pendingImport = emptyList() },
-                                previewUri = pendingPreview,
-                                onPreviewConsumed = { pendingPreview = null },
-                                openLastNote = starting && ed.preferences.startsOn == "note",
-                            )
+                            PrepareMath(ed)
                             SideEffect { launched = true }
+                            if (opensungUi) {
+                                ClonePreviewScreen(
+                                    editor = ed,
+                                    onExit = { finish() },
+                                    onOpenOriginal = { opensungUi = false },
+                                )
+                            } else {
+                                EditorScreen(
+                                    ed,
+                                    fullscreen = ed.fullscreen,
+                                    onToggleFullscreen = ed::toggleFullscreen,
+                                    importUris = pendingImport,
+                                    onImportConsumed = { pendingImport = emptyList() },
+                                    previewUri = pendingPreview,
+                                    onPreviewConsumed = { pendingPreview = null },
+                                    openLastNote = starting && ed.preferences.startsOn == "note",
+                                )
+                            }
                             if (ed.onboardingOpen) com.xnotes.ui.Onboarding(ed)
                         }
                         com.xnotes.ui.EyedropperOverlay()
-                        SyncStrip(ed)
+                        if (!opensungUi) {
+                            SyncStrip(ed)
+                            if (pendingImport.isEmpty() && pendingPreview == null) {
+                                Surface(
+                                    modifier = Modifier
+                                        .align(Alignment.BottomCenter)
+                                        .padding(16.dp)
+                                        .zIndex(10f),
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                    shape = RoundedCornerShape(24.dp),
+                                ) {
+                                    TextButton(onClick = {
+                                        ed.goHomeAll()
+                                        opensungUi = true
+                                    }) {
+                                        Text(stringResource(R.string.clone_opensung_ui))
+                                    }
+                                }
+                            }
+                        }
                     }
-                    com.xnotes.ui.UpdatePrompt(ed, ready, rebuilt)
+                    if (!opensungUi) com.xnotes.ui.UpdatePrompt(ed, ready, rebuilt)
                 }
             }
         }
@@ -411,20 +453,9 @@ class EditorActivity : ComponentActivity() {
     }
 }
 
+/** Installs the existing local math renderer for either OpenSung Notes interface. */
 @Composable
-private fun EditorScreen(
-    editor: Editor,
-    fullscreen: Boolean,
-    onToggleFullscreen: () -> Unit,
-    importUris: List<Uri> = emptyList(),
-    onImportConsumed: () -> Unit = {},
-    previewUri: Uri? = null,
-    onPreviewConsumed: () -> Unit = {},
-    openLastNote: Boolean = false,
-) {
-    val context = LocalContext.current
-    val resources = LocalResources.current
-    val snackbar = remember { SnackbarHostState() }
+private fun PrepareMath(editor: Editor) {
     // The LaTeX renderer resolves its fonts through the composition, so this is the
     // only place it can be built; the flow reaches it through MathRendering after.
     val mathDensity = LocalDensity.current
@@ -439,6 +470,22 @@ private fun EditorScreen(
         com.xnotes.core.model.TextItem.mathTypesetter = com.xnotes.platform.MathRendering
         editor.refreshFlowMath()
     }
+}
+
+@Composable
+private fun EditorScreen(
+    editor: Editor,
+    fullscreen: Boolean,
+    onToggleFullscreen: () -> Unit,
+    importUris: List<Uri> = emptyList(),
+    onImportConsumed: () -> Unit = {},
+    previewUri: Uri? = null,
+    onPreviewConsumed: () -> Unit = {},
+    openLastNote: Boolean = false,
+) {
+    val context = LocalContext.current
+    val resources = LocalResources.current
+    val snackbar = remember { SnackbarHostState() }
     // Backstage is the root of the stack; the editor is pushed on top only when a note is open
     // (editor.noteOpen). Every launch starts on backstage.
     var backstageView by remember { mutableStateOf(com.xnotes.ui.BackstageView.HOME) }

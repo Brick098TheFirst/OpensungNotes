@@ -1,13 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Experimental preview strings are intentionally English-only until the UI is approved. -->
-    <string name="clone_preview_app_name" translatable="false">Sponka Notes Preview</string>
-    <string name="clone_preview_badge" translatable="false">PREVIEW · UNVERIFIED</string>
-    <string name="clone_preview_disclaimer" translatable="false">Samsung-inspired layout study. Device metrics and behavior are assumptions, not parity claims.</string>
-    <string name="clone_vendor_excluded" translatable="false">Samsung AI, account, cloud and collaboration features are excluded from this preview.</string>
-    <string name="clone_preview_only" translatable="false">UNVERIFIED — not implemented in this preview</string>
+    <!-- OpenSung Notes interface strings. Geometry remains provisional until device review. -->
+    <string name="clone_preview_app_name" translatable="false">OpenSung Notes</string>
+    <string name="clone_preview_badge" translatable="false">OPENSUNG NOTES · MATERIAL UI</string>
+    <string name="clone_preview_disclaimer" translatable="false">OpenSung Notes layout. Device metrics and behavior may vary.</string>
+    <string name="clone_vendor_excluded" translatable="false">Account, cloud, AI and collaboration services are not included.</string>
+    <string name="clone_preview_only" translatable="false">Not available in this interface</string>
     <string name="clone_folders" translatable="false">Folders</string>
     <string name="clone_all_notes" translatable="false">All notes</string>
+    <string name="clone_favorites" translatable="false">Favorites</string>
+    <string name="clone_pin_favorite" translatable="false">Pin to favorites</string>
+    <string name="clone_unpin_favorite" translatable="false">Remove from favorites</string>
+    <string name="clone_favorite_added" translatable="false">Added to favorites</string>
+    <string name="clone_favorite_removed" translatable="false">Removed from favorites</string>
+    <string name="clone_no_favorites" translatable="false">No favorites yet</string>
+    <string name="clone_trash" translatable="false">Trash</string>
+    <string name="clone_manage_folders" translatable="false">Manage folders</string>
+    <string name="clone_settings" translatable="false">Settings</string>
+    <string name="clone_about" translatable="false">About OpenSung Notes</string>
     <string name="clone_folder_count" translatable="false">%1$d folders · %2$d notes</string>
     <string name="clone_search" translatable="false">Search</string>
     <string name="clone_search_hint" translatable="false">Search note names</string>
@@ -25,7 +35,8 @@
     <string name="clone_use_app_storage" translatable="false">Use app storage</string>
     <string name="clone_no_notes" translatable="false">No notes yet</string>
     <string name="clone_no_notes_hint" translatable="false">Create a note or choose a folder to begin.</string>
-    <string name="clone_open_original" translatable="false">Open original Sponka UI</string>
+    <string name="clone_open_original" translatable="false">Open classic OpenSung Notes UI</string>
+    <string name="clone_opensung_ui" translatable="false">OpenSung Notes UI</string>
     <string name="clone_close" translatable="false">Close</string>
     <string name="clone_back" translatable="false">Back</string>
     <string name="clone_pages" translatable="false">Pages</string>
@@ -71,7 +82,7 @@
     <string name="clone_fit_page" translatable="false">Fit page</string>
     <string name="clone_fit_width" translatable="false">Fit width</string>
     <string name="clone_fullscreen" translatable="false">Full screen</string>
-    <string name="clone_original_hint" translatable="false">The original editor remains available from this menu.</string>
+    <string name="clone_original_hint" translatable="false">The classic OpenSung Notes editor remains available from this menu.</string>
     <string name="clone_untitled_note" translatable="false">Untitled note</string>
     <string name="clone_untitled_folder" translatable="false">Untitled folder</string>
 </resources>

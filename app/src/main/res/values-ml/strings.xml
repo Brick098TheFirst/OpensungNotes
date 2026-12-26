@@ -1508,8 +1508,8 @@
     <string name="sync_once_a_day">ദിവസത്തിൽ ഒരിക്കൽ</string>
     <string name="sync_never">ഒരിക്കലുമില്ല</string>
     <string name="sync_both_ways">രണ്ട് ദിശയിലും</string>
-    <string name="sync_direction_up">Sponka-ൽ നിന്ന് %1$s-ലേക്ക്</string>
-    <string name="sync_direction_down">%1$s-ൽ നിന്ന് Sponka-ലേക്ക്</string>
+    <string name="sync_direction_up">OpenSung Notes-ൽ നിന്ന് %1$s-ലേക്ക്</string>
+    <string name="sync_direction_down">%1$s-ൽ നിന്ന് OpenSung Notes-ലേക്ക്</string>
     <string name="sync_none_off">ഒന്നുമില്ല - ഓഫ്</string>
     <string name="sync_start_setup">സജ്ജീകരണം ആരംഭിക്കുക</string>
     <string name="sync_setup_title">ക്ലൗഡ് സിങ്ക് സജ്ജീകരിക്കുക</string>
@@ -1547,7 +1547,7 @@
     <string name="sync_sign_in_failed">സൈൻ ഇൻ പരാജയപ്പെട്ടു</string>
     <string name="sync_sign_in">സൈൻ ഇൻ</string>
     <string name="sync_gdrive_notice_title">Google Drive ആക്സസ്</string>
-    <string name="sync_gdrive_notice">Sponka-ക്ക് അത് സ്വയം സിങ്ക് ചെയ്ത നോട്ടുകൾ മാത്രമേ കാണാനാകൂ. ബ്രൗസറിലോ Drive ആപ്പിലോ നിങ്ങൾ നേരിട്ട് Google Drive-ലേക്ക് ചേർക്കുന്ന ഫയലുകൾ Sponka-യിൽ കാണിക്കില്ല.</string>
+    <string name="sync_gdrive_notice">OpenSung Notes-ക്ക് അത് സ്വയം സിങ്ക് ചെയ്ത നോട്ടുകൾ മാത്രമേ കാണാനാകൂ. ബ്രൗസറിലോ Drive ആപ്പിലോ നിങ്ങൾ നേരിട്ട് Google Drive-ലേക്ക് ചേർക്കുന്ന ഫയലുകൾ OpenSung Notes-യിൽ കാണിക്കില്ല.</string>
     <string name="sync_gdrive_hint">n-notes-ന് അത് സ്വയം സൃഷ്ടിച്ച ഫോൾഡറുകളും ഫയലുകളും മാത്രമേ കാണാനാകൂ, അതിനാൽ സിങ്ക് ഫോൾഡർ ഇവിടെ തിരഞ്ഞെടുക്കുകയോ സൃഷ്ടിക്കുകയോ ചെയ്യുക.</string>
     <string name="sync_email">ഇമെയിൽ</string>
     <string name="sync_password">പാസ്‌വേഡ്</string>
@@ -1651,7 +1651,7 @@
     <string name="working">പ്രവർത്തിക്കുന്നു...</string>
     <string name="download">ഡൗൺലോഡ്</string>
     <string name="failed_reason">പരാജയപ്പെട്ടു: %1$s</string>
-    <string name="update_intro">പുതിയ Sponka റിലീസിനായി GitHub പരിശോധിക്കുക.</string>
+    <string name="update_intro">പുതിയ OpenSung Notes റിലീസിനായി GitHub പരിശോധിക്കുക.</string>
     <string name="update_check_on_startup">ആപ്പ് ആരംഭിക്കുമ്പോൾ അപ്ഡേറ്റുകൾ പരിശോധിക്കുക</string>
     <string name="update_check_failed">അപ്ഡേറ്റ് പരിശോധന പരാജയപ്പെട്ടു</string>
     <string name="update_check">അപ്ഡേറ്റുകൾ പരിശോധിക്കുക</string>
@@ -1663,11 +1663,11 @@
     <string name="update_view_release">റിലീസ് കാണുക</string>
     <string name="release_notes">റിലീസ് കുറിപ്പുകൾ</string>
     <string name="update_available">അപ്ഡേറ്റ് ലഭ്യമാണ്</string>
-    <string name="update_is_out">Sponka %1$s പുറത്തിറങ്ങി.</string>
+    <string name="update_is_out">OpenSung Notes %1$s പുറത്തിറങ്ങി.</string>
     <string name="update_later">പിന്നീട്</string>
     <string name="update_turn_off">ഓഫാക്കുക</string>
-    <string name="update_on_play">Google Play-യിൽ പുതിയ Sponka ലഭ്യമാണ്.</string>
-    <string name="update_ready">അപ്ഡേറ്റ് തയ്യാറാണ്. പൂർത്തിയാക്കാൻ Sponka പുനരാരംഭിക്കുക.</string>
+    <string name="update_on_play">Google Play-യിൽ പുതിയ OpenSung Notes ലഭ്യമാണ്.</string>
+    <string name="update_ready">അപ്ഡേറ്റ് തയ്യാറാണ്. പൂർത്തിയാക്കാൻ OpenSung Notes പുനരാരംഭിക്കുക.</string>
     <string name="update_restart">പുനരാരംഭിക്കുക</string>
     <string name="sync_syncing_progress">%1$s സിങ്ക് ചെയ്യുന്നു</string>
     <string name="sync_not_synced_yet">%1$s: ഇതുവരെ സിങ്ക് ചെയ്തിട്ടില്ല</string>
@@ -1682,7 +1682,7 @@
     <string name="close">അടയ്ക്കുക</string>
     <string name="sync_found_by">%2$s-ൽ %1$s കണ്ടെത്തി</string>
     <string name="about_fork_tagline">Android-നുള്ള കൈയെഴുത്ത് നോട്ട്, സ്കെച്ചിംഗ് ആപ്പായ xnotes-ന്റെ ഒരു ഇഷ്ടാനുസൃത ഫോർക്ക്. മുമ്പ് n-notes.</string>
-    <string name="help_make_n_notes_better">Sponka മെച്ചപ്പെടുത്താൻ സഹായിക്കുക</string>
+    <string name="help_make_n_notes_better">OpenSung Notes മെച്ചപ്പെടുത്താൻ സഹായിക്കുക</string>
     <string name="about_team">ടീം</string>
     <string name="about_special_thanks">പ്രത്യേക നന്ദി</string>
     <string name="about_help_docs">സഹായം &amp; ഡോക്യുമെന്റേഷൻ</string>
@@ -1698,9 +1698,9 @@
     <string name="about_role_manager">പ്രോജക്റ്റ് മാനേജർ</string>
     <string name="about_role_xnotes">xnotes രചയിതാവ്</string>
     <string name="about_role_tester">ടെസ്റ്റർ/ഇഷ്യൂ റിപ്പോർട്ടർ</string>
-    <string name="ocr_unavailable_fdroid">കൈയക്ഷര, ഗണിത തിരിച്ചറിയൽ F-Droid പതിപ്പിൽ ഇല്ല, കാരണം അവയ്ക്ക് ആവശ്യമായ ലൈബ്രറികൾ F-Droid അനുവദിക്കുന്നില്ല. അവ ഉപയോഗിക്കാൻ, GitHub-ൽ നിന്നോ Google Play-യിൽ നിന്നോ Sponka ഇൻസ്റ്റാൾ ചെയ്യുക.</string>
-    <string name="ocr_get_github">GitHub-ൽ നിന്ന് Sponka നേടുക</string>
-    <string name="ocr_get_play">Google Play-യിൽ Sponka നേടുക</string>
+    <string name="ocr_unavailable_fdroid">കൈയക്ഷര, ഗണിത തിരിച്ചറിയൽ F-Droid പതിപ്പിൽ ഇല്ല, കാരണം അവയ്ക്ക് ആവശ്യമായ ലൈബ്രറികൾ F-Droid അനുവദിക്കുന്നില്ല. അവ ഉപയോഗിക്കാൻ, GitHub-ൽ നിന്നോ Google Play-യിൽ നിന്നോ OpenSung Notes ഇൻസ്റ്റാൾ ചെയ്യുക.</string>
+    <string name="ocr_get_github">GitHub-ൽ നിന്ന് OpenSung Notes നേടുക</string>
+    <string name="ocr_get_play">Google Play-യിൽ OpenSung Notes നേടുക</string>
     <string name="ocr_recognizing_handwriting">കൈയക്ഷരം തിരിച്ചറിയുന്നു...</string>
     <string name="ocr_handwriting_failed">കൈയക്ഷര തിരിച്ചറിയൽ പരാജയപ്പെട്ടു: %1$s</string>
     <string name="ocr_no_text">ടെക്സ്റ്റൊന്നും തിരിച്ചറിഞ്ഞില്ല</string>
@@ -1802,9 +1802,9 @@
     <string name="tab_options">ടാബ് ഓപ്ഷനുകൾ</string>
     <string name="preview_background">പ്രിവ്യൂ പശ്ചാത്തലം മാറ്റുക</string>
     <string name="view_show_unsupported">പിന്തുണയില്ലാത്ത ഫയലുകൾ കാണിക്കുക</string>
-    <string name="pref_show_unsupported">Sponka-ക്ക് തുറക്കാനാകാത്ത ഫയലുകൾ കാണിക്കുക</string>
+    <string name="pref_show_unsupported">OpenSung Notes-ക്ക് തുറക്കാനാകാത്ത ഫയലുകൾ കാണിക്കുക</string>
     <string name="unsupported_file_title">പിന്തുണയില്ലാത്ത ഫയൽ</string>
-    <string name="unsupported_file_body">%1$s Sponka-യിൽ തുറക്കാനാകില്ല.</string>
+    <string name="unsupported_file_body">%1$s OpenSung Notes-യിൽ തുറക്കാനാകില്ല.</string>
     <string name="open_in_split">സ്പ്ലിറ്റ് സ്ക്രീനിൽ തുറക്കുക</string>
     <string name="close_split">സ്പ്ലിറ്റ് സ്ക്രീൻ അടയ്ക്കുക</string>
     <string name="unsplit_tab">വിഭജനം മാറ്റുക</string>

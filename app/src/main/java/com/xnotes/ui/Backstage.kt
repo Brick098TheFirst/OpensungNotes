@@ -574,9 +574,9 @@ private fun BackstageSidebar(modifier: Modifier, editor: Editor, nav: SidebarNav
             Modifier.fillMaxWidth().padding(start = 20.dp, end = 2.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(painterResource(R.drawable.sponka_logo), contentDescription = null, tint = palette.text.toComposeColor(), modifier = Modifier.size(22.dp))
+            Icon(painterResource(R.drawable.opensung_notes_logo), contentDescription = null, tint = palette.text.toComposeColor(), modifier = Modifier.size(22.dp))
             Spacer(Modifier.width(8.dp))
-            Text("Sponka", color = palette.text.toComposeColor(), fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.clickable { nav.onSelectView(BackstageView.ABOUT) })
+            Text("OpenSung Notes", color = palette.text.toComposeColor(), fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.clickable { nav.onSelectView(BackstageView.ABOUT) })
             Spacer(Modifier.weight(1f))
             // Inside a Preferences category it steps back out to Home's own items, and from any other view
             // back to the library; only on Home itself does it collapse.
@@ -1170,7 +1170,7 @@ private fun ExplorerSection(
                         }
                     }
                     Spacer(Modifier.width(4.dp))
-                    Text("Sponka", color = palette.text.toComposeColor(), fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                    Text("OpenSung Notes", color = palette.text.toComposeColor(), fontWeight = FontWeight.Bold, fontSize = 20.sp)
                 }
             }
             Column(Modifier.weight(1f).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {

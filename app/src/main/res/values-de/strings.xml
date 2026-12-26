@@ -1508,8 +1508,8 @@
     <string name="sync_once_a_day">Einmal am Tag</string>
     <string name="sync_never">Nie</string>
     <string name="sync_both_ways">In beide Richtungen</string>
-    <string name="sync_direction_up">Sponka zu %1$s</string>
-    <string name="sync_direction_down">%1$s zu Sponka</string>
+    <string name="sync_direction_up">OpenSung Notes zu %1$s</string>
+    <string name="sync_direction_down">%1$s zu OpenSung Notes</string>
     <string name="sync_none_off">Keine - aus</string>
     <string name="sync_start_setup">Einrichtung starten</string>
     <string name="sync_setup_title">Cloud-Synchronisierung einrichten</string>
@@ -1547,7 +1547,7 @@
     <string name="sync_sign_in_failed">Anmeldung fehlgeschlagen</string>
     <string name="sync_sign_in">Anmelden</string>
     <string name="sync_gdrive_notice_title">Zugriff auf Google Drive</string>
-    <string name="sync_gdrive_notice">Sponka sieht nur Notizen, die es selbst synchronisiert hat. Dateien, die du direkt in Google Drive hinzufügst, im Browser oder in der Drive-App, erscheinen nicht in Sponka.</string>
+    <string name="sync_gdrive_notice">OpenSung Notes sieht nur Notizen, die es selbst synchronisiert hat. Dateien, die du direkt in Google Drive hinzufügst, im Browser oder in der Drive-App, erscheinen nicht in OpenSung Notes.</string>
     <string name="sync_gdrive_hint">n-notes sieht nur Ordner und Dateien, die es selbst erstellt hat. Wähle den Synchronisierungsordner daher hier aus oder erstelle ihn hier.</string>
     <string name="sync_email">E-Mail</string>
     <string name="sync_password">Passwort</string>
@@ -1651,7 +1651,7 @@
     <string name="working">Wird bearbeitet...</string>
     <string name="download">Herunterladen</string>
     <string name="failed_reason">Fehlgeschlagen: %1$s</string>
-    <string name="update_intro">Suche auf GitHub nach einer neueren Sponka-Version.</string>
+    <string name="update_intro">Suche auf GitHub nach einer neueren OpenSung Notes-Version.</string>
     <string name="update_check_on_startup">Beim Start der App nach Updates suchen</string>
     <string name="update_check_failed">Update-Suche fehlgeschlagen</string>
     <string name="update_check">Nach Updates suchen</string>
@@ -1663,11 +1663,11 @@
     <string name="update_view_release">Release ansehen</string>
     <string name="release_notes">Versionshinweise</string>
     <string name="update_available">Update verfügbar</string>
-    <string name="update_is_out">Sponka %1$s ist erschienen.</string>
+    <string name="update_is_out">OpenSung Notes %1$s ist erschienen.</string>
     <string name="update_later">Später</string>
     <string name="update_turn_off">Ausschalten</string>
-    <string name="update_on_play">Eine neuere Sponka-Version ist bei Google Play verfügbar.</string>
-    <string name="update_ready">Das Update ist bereit. Starte Sponka neu, um es abzuschließen.</string>
+    <string name="update_on_play">Eine neuere OpenSung Notes-Version ist bei Google Play verfügbar.</string>
+    <string name="update_ready">Das Update ist bereit. Starte OpenSung Notes neu, um es abzuschließen.</string>
     <string name="update_restart">Neu starten</string>
     <string name="sync_syncing_progress">%1$s wird synchronisiert</string>
     <string name="sync_not_synced_yet">%1$s: noch nicht synchronisiert</string>
@@ -1682,7 +1682,7 @@
     <string name="close">Schließen</string>
     <string name="sync_found_by">Gefunden von %1$s auf %2$s</string>
     <string name="about_fork_tagline">Ein angepasster Fork von xnotes, einer App für handschriftliche Notizen und Skizzen für Android. Früher n-notes.</string>
-    <string name="help_make_n_notes_better">Hilf mit, Sponka zu verbessern</string>
+    <string name="help_make_n_notes_better">Hilf mit, OpenSung Notes zu verbessern</string>
     <string name="about_team">Team</string>
     <string name="about_special_thanks">Besonderer Dank</string>
     <string name="about_help_docs">Hilfe &amp; Doku</string>
@@ -1698,9 +1698,9 @@
     <string name="about_role_manager">Projektmanager</string>
     <string name="about_role_xnotes">Autor von xnotes</string>
     <string name="about_role_tester">Tester/Issue-Melder</string>
-    <string name="ocr_unavailable_fdroid">Handschrift- und Matheerkennung sind in der F-Droid-Version nicht enthalten, weil F-Droid die dafür nötigen Bibliotheken nicht erlaubt. Um sie zu nutzen, installiere Sponka von GitHub oder Google Play.</string>
-    <string name="ocr_get_github">Sponka von GitHub holen</string>
-    <string name="ocr_get_play">Sponka bei Google Play holen</string>
+    <string name="ocr_unavailable_fdroid">Handschrift- und Matheerkennung sind in der F-Droid-Version nicht enthalten, weil F-Droid die dafür nötigen Bibliotheken nicht erlaubt. Um sie zu nutzen, installiere OpenSung Notes von GitHub oder Google Play.</string>
+    <string name="ocr_get_github">OpenSung Notes von GitHub holen</string>
+    <string name="ocr_get_play">OpenSung Notes bei Google Play holen</string>
     <string name="ocr_recognizing_handwriting">Handschrift wird erkannt...</string>
     <string name="ocr_handwriting_failed">Handschrifterkennung fehlgeschlagen: %1$s</string>
     <string name="ocr_no_text">Kein Text erkannt</string>
@@ -1802,9 +1802,9 @@
     <string name="tab_options">Tab-Optionen</string>
     <string name="preview_background">Vorschauhintergrund wechseln</string>
     <string name="view_show_unsupported">Nicht unterstützte Dateien anzeigen</string>
-    <string name="pref_show_unsupported">Dateien anzeigen, die Sponka nicht öffnen kann</string>
+    <string name="pref_show_unsupported">Dateien anzeigen, die OpenSung Notes nicht öffnen kann</string>
     <string name="unsupported_file_title">Nicht unterstützte Datei</string>
-    <string name="unsupported_file_body">%1$s kann in Sponka nicht geöffnet werden.</string>
+    <string name="unsupported_file_body">%1$s kann in OpenSung Notes nicht geöffnet werden.</string>
     <string name="open_in_split">In geteiltem Bildschirm öffnen</string>
     <string name="close_split">Geteilten Bildschirm schließen</string>
     <string name="unsplit_tab">Teilung aufheben</string>

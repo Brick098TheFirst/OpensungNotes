@@ -1604,8 +1604,8 @@
     <string name="sync_once_a_day">مرة في اليوم</string>
     <string name="sync_never">أبدًا</string>
     <string name="sync_both_ways">في الاتجاهين</string>
-    <string name="sync_direction_up">من Sponka إلى %1$s</string>
-    <string name="sync_direction_down">من %1$s إلى Sponka</string>
+    <string name="sync_direction_up">من OpenSung Notes إلى %1$s</string>
+    <string name="sync_direction_down">من %1$s إلى OpenSung Notes</string>
     <string name="sync_none_off">بدون - متوقفة</string>
     <string name="sync_start_setup">بدء الإعداد</string>
     <string name="sync_setup_title">إعداد المزامنة السحابية</string>
@@ -1643,7 +1643,7 @@
     <string name="sync_sign_in_failed">فشل تسجيل الدخول</string>
     <string name="sync_sign_in">تسجيل الدخول</string>
     <string name="sync_gdrive_notice_title">الوصول إلى Google Drive</string>
-    <string name="sync_gdrive_notice">لا يرى Sponka إلا الملاحظات التي زامنها بنفسه. الملفات التي تضيفها إلى Google Drive مباشرة، من المتصفح أو من تطبيق Drive، لن تظهر في Sponka.</string>
+    <string name="sync_gdrive_notice">لا يرى OpenSung Notes إلا الملاحظات التي زامنها بنفسه. الملفات التي تضيفها إلى Google Drive مباشرة، من المتصفح أو من تطبيق Drive، لن تظهر في OpenSung Notes.</string>
     <string name="sync_gdrive_hint">لا يرى n-notes إلا المجلدات والملفات التي أنشأها بنفسه، لذلك اختر مجلد المزامنة أو أنشئه هنا.</string>
     <string name="sync_email">البريد الإلكتروني</string>
     <string name="sync_password">كلمة المرور</string>
@@ -1747,7 +1747,7 @@
     <string name="working">جارٍ العمل...</string>
     <string name="download">تنزيل</string>
     <string name="failed_reason">فشل: %1$s</string>
-    <string name="update_intro">تحقق من وجود إصدار أحدث من Sponka على GitHub.</string>
+    <string name="update_intro">تحقق من وجود إصدار أحدث من OpenSung Notes على GitHub.</string>
     <string name="update_check_on_startup">التحقق من وجود تحديثات عند بدء التطبيق</string>
     <string name="update_check_failed">فشل التحقق من وجود تحديثات</string>
     <string name="update_check">التحقق من وجود تحديثات</string>
@@ -1759,11 +1759,11 @@
     <string name="update_view_release">عرض الإصدار</string>
     <string name="release_notes">ملاحظات الإصدار</string>
     <string name="update_available">يتوفر تحديث</string>
-    <string name="update_is_out">صدر Sponka %1$s.</string>
+    <string name="update_is_out">صدر OpenSung Notes %1$s.</string>
     <string name="update_later">لاحقًا</string>
     <string name="update_turn_off">إيقاف</string>
-    <string name="update_on_play">يتوفر إصدار أحدث من Sponka على Google Play.</string>
-    <string name="update_ready">التحديث جاهز. أعد تشغيل Sponka لإكماله.</string>
+    <string name="update_on_play">يتوفر إصدار أحدث من OpenSung Notes على Google Play.</string>
+    <string name="update_ready">التحديث جاهز. أعد تشغيل OpenSung Notes لإكماله.</string>
     <string name="update_restart">إعادة التشغيل</string>
     <string name="sync_syncing_progress">جارٍ مزامنة %1$s</string>
     <string name="sync_not_synced_yet">%1$s: لم تتم المزامنة بعد</string>
@@ -1782,7 +1782,7 @@
     <string name="close">إغلاق</string>
     <string name="sync_found_by">اكتشفه %1$s في %2$s</string>
     <string name="about_fork_tagline">نسخة معدّلة متفرعة من xnotes، وهو تطبيق لتدوين الملاحظات بخط اليد والرسم على Android. اسمها السابق n-notes.</string>
-    <string name="help_make_n_notes_better">ساعد في تحسين Sponka</string>
+    <string name="help_make_n_notes_better">ساعد في تحسين OpenSung Notes</string>
     <string name="about_team">الفريق</string>
     <string name="about_special_thanks">شكر خاص</string>
     <string name="about_help_docs">المساعدة والمستندات</string>
@@ -1798,9 +1798,9 @@
     <string name="about_role_manager">مدير المشروع</string>
     <string name="about_role_xnotes">مؤلف xnotes</string>
     <string name="about_role_tester">مختبِر/مُبلِّغ عن الأخطاء</string>
-    <string name="ocr_unavailable_fdroid">التعرّف على خط اليد والرياضيات غير متوفر في نسخة F-Droid، لأن F-Droid لا يسمح بالمكتبات التي يحتاجها. لاستخدامه، ثبّت Sponka من GitHub أو Google Play.</string>
-    <string name="ocr_get_github">تنزيل Sponka من GitHub</string>
-    <string name="ocr_get_play">تنزيل Sponka من Google Play</string>
+    <string name="ocr_unavailable_fdroid">التعرّف على خط اليد والرياضيات غير متوفر في نسخة F-Droid، لأن F-Droid لا يسمح بالمكتبات التي يحتاجها. لاستخدامه، ثبّت OpenSung Notes من GitHub أو Google Play.</string>
+    <string name="ocr_get_github">تنزيل OpenSung Notes من GitHub</string>
+    <string name="ocr_get_play">تنزيل OpenSung Notes من Google Play</string>
     <string name="ocr_recognizing_handwriting">جارٍ التعرّف على خط اليد...</string>
     <string name="ocr_handwriting_failed">فشل التعرّف على خط اليد: %1$s</string>
     <string name="ocr_no_text">لم يتم التعرّف على أي نص</string>
@@ -1902,9 +1902,9 @@
     <string name="tab_options">خيارات علامة التبويب</string>
     <string name="preview_background">تبديل خلفية المعاينة</string>
     <string name="view_show_unsupported">إظهار الملفات غير المدعومة</string>
-    <string name="pref_show_unsupported">إظهار الملفات التي لا يستطيع Sponka فتحها</string>
+    <string name="pref_show_unsupported">إظهار الملفات التي لا يستطيع OpenSung Notes فتحها</string>
     <string name="unsupported_file_title">ملف غير مدعوم</string>
-    <string name="unsupported_file_body">لا يمكن فتح %1$s في Sponka.</string>
+    <string name="unsupported_file_body">لا يمكن فتح %1$s في OpenSung Notes.</string>
     <string name="open_in_split">فتح في شاشة مقسومة</string>
     <string name="close_split">إغلاق الشاشة المقسومة</string>
     <string name="unsplit_tab">إلغاء التقسيم</string>

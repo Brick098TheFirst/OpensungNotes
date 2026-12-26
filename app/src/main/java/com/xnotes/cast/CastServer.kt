@@ -119,7 +119,7 @@ class CastServer(private val viewer: String, private val onViewers: (Int) -> Uni
         fun viewerPage(ended: String, hint: String): String = """
             <!doctype html><html><head><meta charset="utf-8">
             <meta name="viewport" content="width=device-width,initial-scale=1">
-            <title>Sponka</title>
+            <title>OpenSung Notes</title>
             <style>
               html,body{margin:0;height:100%;background:#000;overflow:hidden;color:#999;font-family:system-ui,sans-serif}
               img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
