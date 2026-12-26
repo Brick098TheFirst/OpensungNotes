@@ -489,7 +489,7 @@ class Stroke(
 
     /** What a cut stroke may paint into: its whole paint area cut down by its edges, or null when none of it shows. */
     private fun clipRegion(): List<Pt>? {
-        val area = if (config.neon && tool != Tool.HIGHLIGHTER) ribbonBounds().outset(neonGlowRadius() * 2 + 4) else ribbonBounds()
+        val area = if (!config.rainbow && config.neon && tool != Tool.HIGHLIGHTER) ribbonBounds().outset(neonGlowRadius() * 2 + 4) else ribbonBounds()
         return CutEdges.clip(area.outset(2.0), cuts).takeIf { it.size >= 3 }
     }
 
@@ -497,26 +497,37 @@ class Stroke(
         val g = geometry()
         val color = renderColor
         when {
+            // The highlighter never glows (a translucent marker; glow is meaningless there).
+            // Dashed ink keeps its historical precedence over neon, just as it did before.
+            !config.rainbow && config.neon && tool != Tool.HIGHLIGHTER && tool != Tool.DASHED ->
+                paintNeon(r, g, color)
+            tool == Tool.DASHED -> if (color.a >= 255) {
+                paintOpaqueInk(r, g, color)
+            } else {
+                paintTranslucent(r, g, color)
+            }
+            color.a >= 255 -> paintOpaqueInk(r, g, color)
+            else -> paintTranslucent(r, g, color)
+        }
+    }
+
+    /** Composite a whole translucent stroke once, rather than once per cap or dash segment. */
+    private fun paintTranslucent(r: Renderer, g: StrokeGeometry, color: Rgba) {
+        // The highlighter composites with MULTIPLY so it tints light areas but can't lighten dark
+        // ink underneath (text stays legible); other translucent inks blend normally.
+        r.saveLayerBlended(bounds().outset(2.0), color.a / 255.0, blendMode)
+        paintOpaqueInk(r, g, color.withAlpha(255))
+        r.restore()
+    }
+
+    /** Paint one opacity-independent pass; the caller supplies an alpha layer when needed. */
+    private fun paintOpaqueInk(r: Renderer, g: StrokeGeometry, color: Rgba) {
+        when (tool) {
             // The dashed pen draws its (uniform-width) centreline as a dashed, round-capped
             // line rather than a solid ribbon; the full ribbon geometry is still used for
             // bounds/hit-testing/erasing, so the whole line stays selectable through the gaps.
-            tool == Tool.DASHED -> paintDashed(r, g, color)
-            // The highlighter never glows (a translucent marker; glow is meaningless there).
-            config.neon && tool != Tool.HIGHLIGHTER -> paintNeon(r, g, color)
-            color.a >= 255 -> {
-                // Opaque ink: draw ribbon + caps directly.
-                paintFills(r, g, color)
-            }
-            else -> {
-                // Translucent ink: accumulate the whole stroke opaquely in a layer, then
-                // composite once at the ink's alpha, so the cap/ribbon and self-overlaps
-                // don't compound into darker patches. The highlighter composites with
-                // MULTIPLY so it tints light areas but can't lighten dark ink underneath
-                // (text stays legible); other translucent inks blend normally.
-                r.saveLayerBlended(bounds().outset(2.0), color.a / 255.0, blendMode)
-                paintFills(r, g, color.withAlpha(255))
-                r.restore()
-            }
+            Tool.DASHED -> paintDashed(r, g, color)
+            else -> paintFills(r, g, color)
         }
     }
 
@@ -525,10 +536,31 @@ class Stroke(
     // convex pieces can't hole the way one self-overlapping outline does at a sharp turn.
     private fun paintFills(r: Renderer, g: StrokeGeometry, color: Rgba) {
         if (squareTip) {
-            val hulls = SquareTip.hulls(g).filter { it.size >= 3 }
-            return r.fillPath(hulls.map { h -> VectorContour(h[0], h.drop(1).map { VectorSeg.Line(it) }, true) }, color)
+            val hulls = SquareTip.hulls(g)
+            if (!config.rainbow) {
+                return r.fillPath(hulls.filter { it.size >= 3 }.map { h ->
+                    VectorContour(h[0], h.drop(1).map { VectorSeg.Line(it) }, true)
+                }, color)
+            }
+            // A square-tip hull is one centreline segment (or one square for a tap). Colour each
+            // hull at its segment's midpoint instead of replacing the tip with a round ribbon.
+            // The fallback renderer and PDF export both support these ordinary polygon fills.
+            val fractions = com.xnotes.core.stroke.rainbowFractions(
+                List(g.pointCount) { Pt(g.cx(it), g.cy(it)) },
+            )
+            for (i in hulls.indices) {
+                val hull = hulls[i]
+                if (hull.size < 3) continue
+                val fraction = if (g.pointCount <= 1) 0.0 else {
+                    val segment = minOf(i, g.pointCount - 2)
+                    (fractions[segment] + fractions[segment + 1]) / 2.0
+                }
+                r.fillPolygon(hull, com.xnotes.core.stroke.rainbowColor(fraction, color.a))
+            }
+            return
         }
-        r.fillDiskRibbon(g.centerline, g.halfWidths, color)
+        if (config.rainbow) r.fillRainbowDiskRibbon(g.centerline, g.halfWidths, color)
+        else r.fillDiskRibbon(g.centerline, g.halfWidths, color)
     }
 
     val squareTip get() = tool == Tool.HIGHLIGHTER && config.highlighterSquareTip
@@ -572,8 +604,12 @@ class Stroke(
                     dashOn = config.dashLength,
                     dashGap = config.dashGap,
                     dashPhase = dashPhase,
+                    rainbow = config.rainbow,
+                    rainbowTotalCount = ribbon.pointCount,
                 ),
             )
+        } else if (config.rainbow) {
+            r.fillRainbowDiskRibbon(centers, ribbon.halfWidthArray(), from, count, color, ribbon.pointCount)
         } else {
             r.fillDiskRibbon(centers, ribbon.halfWidthArray(), from, count, color)
         }
@@ -583,7 +619,7 @@ class Stroke(
      *  layers composited at an alpha, and translucent ink compounds where it overlaps itself, so
      *  neither survives being painted in two runs; both keep the plain every-frame redraw. */
     val wetCacheable: Boolean
-        get() = !config.neon && renderColor.a >= 255
+        get() = !config.neon && !config.rainbow && renderColor.a >= 255
 
     /**
      * The dashed pen: a constant-width, round-capped dashed line traced down the smoothed
@@ -601,8 +637,11 @@ class Stroke(
                     dashed = true,
                     dashOn = config.dashLength,
                     dashGap = config.dashGap,
+                    rainbow = config.rainbow,
                 ),
             )
+        } else if (config.rainbow) {
+            r.fillRainbowDiskRibbon(g.centerline, g.halfWidths, color)
         } else {
             r.fillDiskRibbon(g.centerline, g.halfWidths, color)
         }
@@ -628,7 +667,7 @@ class Stroke(
     }
 
     override fun paintBounds(): Rect =
-        if (config.neon && tool != Tool.HIGHLIGHTER) bounds().outset(neonGlowRadius() * 2 + 4)
+        if (!config.rainbow && config.neon && tool != Tool.HIGHLIGHTER) bounds().outset(neonGlowRadius() * 2 + 4)
         else bounds()
 
     private fun paintNeon(r: Renderer, g: StrokeGeometry, color: Rgba) {

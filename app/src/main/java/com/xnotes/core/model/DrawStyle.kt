@@ -7,12 +7,23 @@ package com.xnotes.core.model
  * Only items that actually carry both have a style: images have neither, and a text box owns its
  * own typography (see [TextStyle]) rather than a stroke width.
  */
-data class DrawStyle(val color: Rgba, val width: Double) {
+data class DrawStyle(
+    val color: Rgba,
+    val width: Double,
+    /** Rainbow state for a stroke; null leaves it untouched during an ordinary colour/width edit. */
+    val rainbow: Boolean? = null,
+) {
 
     fun applyTo(item: CanvasItem) {
         when (item) {
             is Stroke -> {
-                item.config = item.config.copy(rgba = color, baseWidth = width)
+                // Null means an ordinary colour/width edit leaves rainbow ink alone. Explicit
+                // true/false values are what restyle and undo/redo use to change it.
+                item.config = item.config.copy(
+                    rgba = color,
+                    baseWidth = width,
+                    rainbow = this.rainbow ?: item.config.rainbow,
+                )
                 item.invalidate() // the ribbon's half-widths are baked from the config
             }
             is ShapeItem -> {
@@ -55,7 +66,9 @@ data class DrawStyle(val color: Rgba, val width: Double) {
     companion object {
         /** [item]'s current style, or null when it has no colour and width to change. */
         fun of(item: CanvasItem): DrawStyle? = when (item) {
-            is Stroke -> DrawStyle(item.config.rgba, item.config.baseWidth)
+            // Keep false as an explicit snapshot value. Null means "leave rainbow unchanged"
+            // for an ordinary edit, but undo/redo must be able to restore a true stroke to false.
+            is Stroke -> DrawStyle(item.config.rgba, item.config.baseWidth, item.config.rainbow)
             is ShapeItem -> if (item.isFill) null else DrawStyle(item.strokeRgba, item.strokeWidth)
             is ConnectorItem -> DrawStyle(item.strokeRgba, item.strokeWidth)
             is TableItem -> DrawStyle(item.strokeRgba, item.strokeWidth)

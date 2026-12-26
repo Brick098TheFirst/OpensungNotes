@@ -173,6 +173,13 @@ class InfiniteEditor(context: Context, private val textMeasurer: com.xnotes.plat
     var tool by mutableStateOf(Tool.PEN)
         private set
 
+    /** Change style's tap-to-apply state for this canvas. */
+    var styleApplyArmed by mutableStateOf(false)
+        private set
+    private var styleApplyColor: Rgba? = null
+    private var styleApplyWidth: Double? = null
+    private var styleApplyRainbow: Boolean? = null
+
     /** The pen and selection kinds last armed, shown on their merged toolbar buttons. */
     var lastPen by mutableStateOf(Tool.PEN)
     var lastSelection by mutableStateOf(Tool.SELECT)
@@ -374,6 +381,8 @@ class InfiniteEditor(context: Context, private val textMeasurer: com.xnotes.plat
     }
 
     init {
+        interaction.styleApplyHandler = { applyStyleAt(it) }
+        interaction.styleApplyEnabled = { styleApplyArmed }
         view.input = { interaction.onTouch(it) }
         view.genericMotion = { interaction.onGenericMotion(it) }
         view.hover = { interaction.onHover(it) }
@@ -501,6 +510,7 @@ class InfiniteEditor(context: Context, private val textMeasurer: com.xnotes.plat
     private var toolBeforeSelect: Tool? = null
 
     fun armTool(next: Tool) {
+        cancelStyleApply()
         commitText()
         // Leaving the selection tools drops the selection, so its chrome cannot linger over ink.
         if (tool != next && (tool == Tool.SELECT || tool == Tool.LASSO)) interaction.clearSelection()
@@ -513,6 +523,39 @@ class InfiniteEditor(context: Context, private val textMeasurer: com.xnotes.plat
         if (next in Tool.PENS) lastPen = next
         if (next in Tool.SELECTIONS) lastSelection = next
         adoptTool(next)
+    }
+
+    /** Create and open a real text box at the visible centre for the standalone keyboard button. */
+    fun showStandaloneKeyboard() {
+        if (editingText) return
+        armTool(Tool.TEXT_BOX)
+        tapTextBox(viewport.centerContent)
+    }
+
+    /** Arm colour/thickness/rainbow application to the next canvas handwriting tap. */
+    fun armStyleApply(color: Rgba?, width: Double?, rainbow: Boolean?) {
+        styleApplyColor = color
+        styleApplyWidth = width
+        styleApplyRainbow = rainbow
+        styleApplyArmed = true
+        interaction.clearSelection()
+    }
+
+    fun cancelStyleApply() {
+        styleApplyArmed = false
+    }
+
+    private fun applyStyleAt(content: com.xnotes.core.geometry.Pt): Boolean {
+        if (!styleApplyArmed) return false
+        val item = interaction.itemAt(content)?.takeIf {
+            !it.locked && (it is Stroke || it is ShapeItem || it is com.xnotes.core.model.ConnectorItem)
+        }
+        if (item == null) return true
+        styleApplyArmed = false
+        selection.select(listOf(item))
+        restyleSelection(styleApplyColor, styleApplyWidth, preview = false, rainbow = styleApplyRainbow)
+        interaction.clearSelection()
+        return true
     }
 
     /**
@@ -1374,16 +1417,16 @@ class InfiniteEditor(context: Context, private val textMeasurer: com.xnotes.plat
      * contract the paged editor uses. The command is wrapped in [OnCanvas] so undo and redo re-file
      * the index and re-mesh through exactly the path the edit did.
      */
-    override fun restyleSelection(color: Rgba?, width: Double?, preview: Boolean) {
+    override fun restyleSelection(color: Rgba?, width: Double?, preview: Boolean, rainbow: Boolean?) {
         if (selection.isEmpty) return
         val baseline = restyleBaseline ?: HashMap<CanvasItem, DrawStyle>().also { map ->
             for (item in selection.items) DrawStyle.of(item)?.let { map[item] = it }
         }
         restyleBaseline = if (preview) baseline else null
-        if (color != null || width != null) {
+        if (color != null || width != null || rainbow != null) {
             for (item in selection.items) {
                 val current = DrawStyle.of(item) ?: continue
-                DrawStyle(color ?: current.color, width ?: current.width).applyTo(item)
+                DrawStyle(color ?: current.color, width ?: current.width, rainbow).applyTo(item)
             }
             document.itemsChanged(selection.items)
         }
@@ -1424,6 +1467,25 @@ class InfiniteEditor(context: Context, private val textMeasurer: com.xnotes.plat
     fun setToolConfig(forTool: Tool, config: ToolConfig) {
         toolConfigs[forTool] = config
         toolConfigTick++
+    }
+
+    /** The pen configured by the standalone OpenSung colour/thickness control. */
+    val standaloneStyleTool: Tool get() = if (tool in Tool.PENS || tool == Tool.HIGHLIGHTER) tool else lastPen
+
+    /** Live style, including ink chosen through either toolbar. */
+    fun standaloneStyleConfig(): ToolConfig {
+        toolConfigTick // recompose the standalone control when its stored style changes
+        return configFor(standaloneStyleTool)
+    }
+
+    /** Set the ink used by the standalone OpenSung colour/thickness control. */
+    fun setStandaloneStyle(color: Rgba, width: Double, rainbow: Boolean) {
+        val target = standaloneStyleTool
+        toolbarColors.indexOf(color).takeIf { it >= 0 }?.let { activeColorIndex = it }
+        inkColor = color
+        toolConfigs[target] = configFor(target).copy(rgba = color, baseWidth = width, rainbow = rainbow)
+        toolConfigTick++
+        onToolStyleChanged?.invoke()
     }
 
     private var toolConfigTick by mutableStateOf(0)
@@ -1469,6 +1531,8 @@ class InfiniteEditor(context: Context, private val textMeasurer: com.xnotes.plat
         toolConfigTick++
         onToolStyleChanged?.invoke()
     }
+
+    override val hostToolStyleVersion: Int get() = toolConfigTick
 
     override val hostZoomLocked: Boolean get() = zoomLocked
     override fun toggleHostZoomLock() = toggleZoomLock()

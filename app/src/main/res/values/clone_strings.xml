@@ -56,6 +56,8 @@
     <string name="clone_text" translatable="false">Text</string>
     <string name="clone_text_box" translatable="false">Text box</string>
     <string name="clone_font_size" translatable="false">Text size</string>
+    <string name="clone_keyboard" translatable="false">Keyboard</string>
+    <string name="clone_colours_thickness" translatable="false">Colours &amp; thickness</string>
     <string name="clone_undo" translatable="false">Undo</string>
     <string name="clone_redo" translatable="false">Redo</string>
     <string name="clone_paste" translatable="false">Paste</string>

@@ -155,6 +155,7 @@ fun ToolConfigPopup(editor: ToolPopupHost, tool: Tool, onPick: ((Tool) -> Unit)?
     var width by remember(tool) { mutableStateOf(ToolConversions.snapWidth(tool, base.baseWidth, ToolConversions.FINE_WIDTH_STEP).toFloat()) }
     var wide by remember(tool) { mutableStateOf(base.expandRange) }
     var glow by remember(tool) { mutableStateOf(base.neon) }
+    var rainbow by remember(tool) { mutableStateOf(base.rainbow) }
     var glowIntensity by remember(tool) { mutableStateOf(ToolConversions.neonStrengthToIntensity(base.neonStrength).toFloat()) }
     var dashLen by remember(tool) { mutableStateOf(base.dashLength.toFloat()) }
     var gapLen by remember(tool) { mutableStateOf(base.dashGap.toFloat()) }
@@ -193,6 +194,7 @@ fun ToolConfigPopup(editor: ToolPopupHost, tool: Tool, onPick: ((Tool) -> Unit)?
             speedTop = top,
             taperMinFactor = tmf,
             neon = glow,
+            rainbow = rainbow,
             neonStrength = ToolConversions.intensityToNeonStrength(glowIntensity.toDouble()),
             dashLength = dashLen.toDouble(),
             dashGap = gapLen.toDouble(),
@@ -305,8 +307,19 @@ fun ToolConfigPopup(editor: ToolPopupHost, tool: Tool, onPick: ((Tool) -> Unit)?
                 MenuSwitch(stringResource(R.string.caption_opacity), faded) { faded = it; emit() }
                 if (faded) MenuSlider(stringResource(R.string.caption_intensity), opacity, 10f..100f, step = 1f, child = true) { opacity = it; emit() }
             }
+            if (tool.isStroke) add {
+                MenuSwitch(stringResource(R.string.caption_rainbow), rainbow) {
+                    rainbow = it
+                    if (it) glow = false
+                    emit()
+                }
+            }
             if (hasGlow) add {
-                MenuSwitch(stringResource(R.string.caption_neon), glow) { glow = it; emit() }
+                MenuSwitch(stringResource(R.string.caption_neon), glow) {
+                    glow = it
+                    if (it) rainbow = false
+                    emit()
+                }
                 if (glow) MenuSlider(stringResource(R.string.caption_glow_intensity), glowIntensity, 0f..100f, child = true) { glowIntensity = it; emit() }
             }
             // INVERSE swaps the multiply blend for a screen one, so the marker lightens the

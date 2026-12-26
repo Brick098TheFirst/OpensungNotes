@@ -618,6 +618,7 @@ data class Settings(
             .put("taper_min_factor", c.taperMinFactor)
             .put("neon", c.neon)
             .put("neon_strength", c.neonStrength)
+            .put("rainbow", c.rainbow)
             .put("dash_length", c.dashLength)
             .put("dash_gap", c.dashGap)
             .put("erase_mode", c.eraseMode.id)
@@ -677,6 +678,7 @@ data class Settings(
                 taperMinFactor = o.optDouble("taper_min_factor", d.taperMinFactor),
                 neon = o.optBoolean("neon", d.neon),
                 neonStrength = o.optDouble("neon_strength", d.neonStrength),
+                rainbow = o.optBoolean("rainbow", d.rainbow),
                 dashLength = o.optDouble("dash_length", d.dashLength),
                 dashGap = o.optDouble("dash_gap", d.dashGap),
                 eraseMode = EraseMode.fromId(o.optString("erase_mode", d.eraseMode.id)),

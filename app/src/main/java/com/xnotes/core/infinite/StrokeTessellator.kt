@@ -29,9 +29,9 @@ class MeshData(
     val indices: IntArray,
     /**
      * Packed ARGB per vertex, or null when the whole mesh is one colour and the uploader supplies
-     * it. Set only by a gradient fill, which is per-vertex colour on a subdivided mesh: the vertex
-     * format already carries RGBA and the rasterizer already interpolates it, so a ramp costs
-     * nothing per frame beyond the extra triangles it took to resolve.
+     * it. Set by gradient fills and rainbow ink on a subdivided mesh: the vertex format already
+     * carries RGBA and the rasterizer already interpolates it, so a ramp costs nothing per frame
+     * beyond the extra triangles it took to resolve.
      */
     val colors: IntArray? = null,
 ) {
@@ -101,7 +101,8 @@ object StrokeTessellator {
         g: RibbonPoints,
         tolerance: Double = DEFAULT_TOLERANCE,
         widthScale: Double = 1.0,
-    ): MeshData = tessellate(g, 0, g.pointCount, tolerance, widthScale)
+        colorForFraction: ((Double) -> Int)? = null,
+    ): MeshData = tessellate(g, 0, g.pointCount, tolerance, widthScale, colorForFraction)
 
     /**
      * [tessellate] over the [count] points starting at [from]. A stroke still under the pen is
@@ -119,15 +120,18 @@ object StrokeTessellator {
         count: Int,
         tolerance: Double,
         widthScale: Double = 1.0,
+        colorForFraction: ((Double) -> Int)? = null,
     ): MeshData {
-        if (count <= 0) return MeshData.EMPTY
+        if (from < 0 || count <= 0 || from > g.pointCount - count) return MeshData.EMPTY
         val b = MeshBuilder(estimateVertices(count), estimateIndices(count))
+        val fractions = if (colorForFraction != null) arcFractions(g) else null
+        fun color(index: Int): Int? = fractions?.get(index)?.let { f -> colorForFraction?.invoke(f) }
         if (count == 1) {
             val h = g.hw(from) * widthScale
-            if (h > MIN_HALF_WIDTH) b.circle(g.cx(from), g.cy(from), h, tolerance)
+            if (h > MIN_HALF_WIDTH) b.circle(g.cx(from), g.cy(from), h, tolerance, color(from))
             return b.build()
         }
-        if (widthScale != 1.0) return scaledRibbon(g, from, count, tolerance, widthScale)
+        if (widthScale != 1.0) return scaledRibbon(g, from, count, tolerance, widthScale, fractions, colorForFraction)
 
         // Each segment's tangent normals, left x, y then right x, y; none where one disc holds the
         // other, and that disc is drawn whole instead. A disc held by its neighbour is never drawn
@@ -165,6 +169,7 @@ object StrokeTessellator {
             val x = g.cx(i)
             val y = g.cy(i)
             val r = g.hw(i)
+            val vertexColor = color(i)
             val back = 4 * (k - 1)
             val front = 4 * k
             val hasBack = k > 0 && body[k - 1]
@@ -173,20 +178,20 @@ object StrokeTessellator {
                 val turnL = turn(normals, back, front)
                 val turnR = turn(normals, back + 2, front + 2)
                 if (abs(turnL) <= WHOLE_DISC_ANGLE && abs(turnR) <= WHOLE_DISC_ANGLE) {
-                    join(b, x, y, r, normals, back, front, turnL, turnR, tolerance, k, backL, backR, frontL, frontR)
+                    join(b, x, y, r, normals, back, front, turnL, turnR, tolerance, k, backL, backR, frontL, frontR, vertexColor)
                     continue
                 }
                 whole[k] = true
             }
             if (hasBack) {
-                backL[k] = rim(b, x, y, r, normals[back], normals[back + 1])
-                backR[k] = rim(b, x, y, r, normals[back + 2], normals[back + 3])
+                backL[k] = rim(b, x, y, r, normals[back], normals[back + 1], vertexColor)
+                backR[k] = rim(b, x, y, r, normals[back + 2], normals[back + 3], vertexColor)
             }
             if (hasFront) {
-                frontL[k] = rim(b, x, y, r, normals[front], normals[front + 1])
-                frontR[k] = rim(b, x, y, r, normals[front + 2], normals[front + 3])
+                frontL[k] = rim(b, x, y, r, normals[front], normals[front + 1], vertexColor)
+                frontR[k] = rim(b, x, y, r, normals[front + 2], normals[front + 3], vertexColor)
             }
-            if (whole[k] && !held[k] && r > MIN_HALF_WIDTH) b.circle(x, y, r, tolerance)
+            if (whole[k] && !held[k] && r > MIN_HALF_WIDTH) b.circle(x, y, r, tolerance, vertexColor)
         }
 
         for (k in 0 until segs) {
@@ -222,9 +227,10 @@ object StrokeTessellator {
         backR: IntArray,
         frontL: IntArray,
         frontR: IntArray,
+        vertexColor: Int? = null,
     ) {
         if (r <= MIN_HALF_WIDTH) {
-            val c = b.vertex(x, y)
+            val c = b.vertex(x, y, color = vertexColor)
             backL[k] = c
             backR[k] = c
             frontL[k] = c
@@ -234,20 +240,20 @@ object StrokeTessellator {
         val shareL = shares(r, turnL, tolerance)
         val shareR = shares(r, turnR, tolerance)
         if (shareL) {
-            val v = midRim(b, x, y, r, normals, back, front)
+            val v = midRim(b, x, y, r, normals, back, front, vertexColor)
             backL[k] = v
             frontL[k] = v
         } else {
-            backL[k] = rim(b, x, y, r, normals[back], normals[back + 1])
-            frontL[k] = rim(b, x, y, r, normals[front], normals[front + 1])
+            backL[k] = rim(b, x, y, r, normals[back], normals[back + 1], vertexColor)
+            frontL[k] = rim(b, x, y, r, normals[front], normals[front + 1], vertexColor)
         }
         if (shareR) {
-            val v = midRim(b, x, y, r, normals, back + 2, front + 2)
+            val v = midRim(b, x, y, r, normals, back + 2, front + 2, vertexColor)
             backR[k] = v
             frontR[k] = v
         } else {
-            backR[k] = rim(b, x, y, r, normals[back + 2], normals[back + 3])
-            frontR[k] = rim(b, x, y, r, normals[front + 2], normals[front + 3])
+            backR[k] = rim(b, x, y, r, normals[back + 2], normals[back + 3], vertexColor)
+            frontR[k] = rim(b, x, y, r, normals[front + 2], normals[front + 3], vertexColor)
         }
         if (shareL && shareR) return
 
@@ -259,10 +265,10 @@ object StrokeTessellator {
             if (last >= 0) b.triangle(anchor, last, v)
             last = v
         }
-        if (!shareL) arc(b, x, y, r, normals[back], normals[back + 1], turnL, step) { fan(it) }
+        if (!shareL) arc(b, x, y, r, normals[back], normals[back + 1], turnL, step, vertexColor) { fan(it) }
         fan(frontL[k])
         fan(frontR[k])
-        if (!shareR) arc(b, x, y, r, normals[front + 2], normals[front + 3], -turnR, step) { fan(it) }
+        if (!shareR) arc(b, x, y, r, normals[front + 2], normals[front + 3], -turnR, step, vertexColor) { fan(it) }
         fan(backR[k])
     }
 
@@ -280,6 +286,7 @@ object StrokeTessellator {
         ny: Double,
         sweep: Double,
         step: Double,
+        vertexColor: Int? = null,
         emit: (Int) -> Unit,
     ) {
         val parts = ceil(abs(sweep) / step).toInt()
@@ -287,7 +294,7 @@ object StrokeTessellator {
             val a = sweep * t / parts
             val c = cos(a)
             val s = sin(a)
-            emit(rim(b, x, y, r, nx * c - ny * s, nx * s + ny * c))
+            emit(rim(b, x, y, r, nx * c - ny * s, nx * s + ny * c, vertexColor))
         }
     }
 
@@ -301,15 +308,15 @@ object StrokeTessellator {
     }
 
     /** A vertex on the rim of disc ([x], [y], [r]) along unit normal ([nx], [ny]), carrying its offset. */
-    private fun rim(b: MeshBuilder, x: Double, y: Double, r: Double, nx: Double, ny: Double): Int =
-        b.vertex(x + r * nx, y + r * ny, r * nx, r * ny)
+    private fun rim(b: MeshBuilder, x: Double, y: Double, r: Double, nx: Double, ny: Double, color: Int? = null): Int =
+        b.vertex(x + r * nx, y + r * ny, r * nx, r * ny, color)
 
     /** The rim vertex half way between the normals at [a] and [c] in [normals]. */
-    private fun midRim(b: MeshBuilder, x: Double, y: Double, r: Double, normals: DoubleArray, a: Int, c: Int): Int {
+    private fun midRim(b: MeshBuilder, x: Double, y: Double, r: Double, normals: DoubleArray, a: Int, c: Int, color: Int? = null): Int {
         val mx = normals[a] + normals[c]
         val my = normals[a + 1] + normals[c + 1]
         val len = hypot(mx, my)
-        return rim(b, x, y, r, mx / len, my / len)
+        return rim(b, x, y, r, mx / len, my / len, color)
     }
 
     /**
@@ -326,10 +333,11 @@ object StrokeTessellator {
         dashGap: Double,
         halfWidth: Double,
         tolerance: Double = DEFAULT_TOLERANCE,
+        colorForFraction: ((Double) -> Int)? = null,
     ): MeshData {
         val n = g.pointCount
-        if (n < 2) return tessellate(g, tolerance)
-        return tessellateDashed(g, 0, n, dashLength, dashGap, halfWidth, 0.0, tolerance)
+        if (n < 2) return tessellate(g, tolerance, colorForFraction = colorForFraction)
+        return tessellateDashed(g, 0, n, dashLength, dashGap, halfWidth, 0.0, tolerance, colorForFraction)
     }
 
     /**
@@ -346,14 +354,30 @@ object StrokeTessellator {
         halfWidth: Double,
         phase: Double,
         tolerance: Double = DEFAULT_TOLERANCE,
+        colorForFraction: ((Double) -> Int)? = null,
     ): MeshData {
-        if (count < 2) return tessellate(g, from, count, tolerance)
+        if (from < 0 || count <= 0 || from > g.pointCount - count) return MeshData.EMPTY
+        if (count < 2) return tessellate(g, from, count, tolerance, colorForFraction = colorForFraction)
         if (halfWidth <= MIN_HALF_WIDTH) return MeshData.EMPTY
         val path = ArrayList<Pt>(count)
         for (i in from until from + count) path.add(Pt(g.cx(i), g.cy(i)))
         val b = MeshBuilder(estimateVertices(count), estimateIndices(count))
-        for (run in MeshBuilder.dashRuns(path, dashLength, dashGap, closed = false, phase = phase)) {
-            b.polylineRibbon(run, halfWidth, closed = false, tolerance = tolerance)
+        if (colorForFraction == null) {
+            for (run in MeshBuilder.dashRuns(path, dashLength, dashGap, closed = false, phase = phase)) {
+                b.polylineRibbon(run, halfWidth, closed = false, tolerance = tolerance)
+            }
+            return b.build()
+        }
+        // Dash generation walks the centreline in order. Carry its arc-length fractions through
+        // each cut so colours continue across gaps and separately meshed live runs without a
+        // whole-centreline projection for every vertex.
+        val pathFractions = arcFractions(g).slice(from until from + count)
+        val runs = MeshBuilder.dashRunsWithFractions(path, pathFractions, dashLength, dashGap, phase)
+        for (run in runs) {
+            val colors = run.fractions.map { fraction -> colorForFraction(fraction) }
+            b.polylineRibbon(
+                run.points, halfWidth, closed = false, tolerance = tolerance, pointColors = colors,
+            )
         }
         return b.build()
     }
@@ -362,9 +386,18 @@ object StrokeTessellator {
      * The ribbon at a fraction of its width, built from the centreline and scaled half-widths
      * rather than from the rails, since the rails only exist at full width.
      */
-    private fun scaledRibbon(g: RibbonPoints, from: Int, count: Int, tolerance: Double, widthScale: Double): MeshData {
+    private fun scaledRibbon(
+        g: RibbonPoints,
+        from: Int,
+        count: Int,
+        tolerance: Double,
+        widthScale: Double,
+        fractions: DoubleArray?,
+        colorForFraction: ((Double) -> Int)?,
+    ): MeshData {
         val end = from + count
         val b = MeshBuilder(estimateVertices(count), estimateIndices(count))
+        fun color(index: Int): Int? = fractions?.get(index)?.let { f -> colorForFraction?.invoke(f) }
         for (i in from until end - 1) {
             val h0 = g.hw(i) * widthScale
             val h1 = g.hw(i + 1) * widthScale
@@ -375,17 +408,17 @@ object StrokeTessellator {
             if (len < 1e-9) continue
             val nx = -dy / len
             val ny = dx / len
-            val l0 = b.vertex(g.cx(i) + nx * h0, g.cy(i) + ny * h0, nx * h0, ny * h0)
-            val r0 = b.vertex(g.cx(i) - nx * h0, g.cy(i) - ny * h0, -nx * h0, -ny * h0)
-            val l1 = b.vertex(g.cx(i + 1) + nx * h1, g.cy(i + 1) + ny * h1, nx * h1, ny * h1)
-            val r1 = b.vertex(g.cx(i + 1) - nx * h1, g.cy(i + 1) - ny * h1, -nx * h1, -ny * h1)
+            val l0 = b.vertex(g.cx(i) + nx * h0, g.cy(i) + ny * h0, nx * h0, ny * h0, color(i))
+            val r0 = b.vertex(g.cx(i) - nx * h0, g.cy(i) - ny * h0, -nx * h0, -ny * h0, color(i))
+            val l1 = b.vertex(g.cx(i + 1) + nx * h1, g.cy(i + 1) + ny * h1, nx * h1, ny * h1, color(i + 1))
+            val r1 = b.vertex(g.cx(i + 1) - nx * h1, g.cy(i + 1) - ny * h1, -nx * h1, -ny * h1, color(i + 1))
             b.triangle(l0, r0, r1)
             b.triangle(l0, r1, l1)
         }
         // A disc at every sample, since a segment-normal ribbon gaps at its joins.
         for (i in from until end) {
             val h = g.hw(i) * widthScale
-            if (h > MIN_HALF_WIDTH) b.circle(g.cx(i), g.cy(i), h, tolerance)
+            if (h > MIN_HALF_WIDTH) b.circle(g.cx(i), g.cy(i), h, tolerance, color(i))
         }
         return b.build()
     }
@@ -393,6 +426,19 @@ object StrokeTessellator {
     /** Segments a circle of [radius] needs to stay within [tolerance] of true. */
     fun circleSegments(radius: Double, tolerance: Double): Int =
         MeshBuilder.circleSegments(radius, tolerance)
+
+    /** Fraction of the whole centreline's arc length at each point. */
+    private fun arcFractions(g: RibbonPoints): DoubleArray {
+        val result = DoubleArray(g.pointCount)
+        for (i in 1 until g.pointCount) {
+            result[i] = result[i - 1] + hypot(g.cx(i) - g.cx(i - 1), g.cy(i) - g.cy(i - 1))
+        }
+        val length = result.lastOrNull() ?: 0.0
+        if (length > 0.000001) {
+            for (i in result.indices) result[i] /= length
+        }
+        return result
+    }
 
     private fun estimateVertices(n: Int): Int = 2 * n + 2 * (MIN_CIRCLE_SEGMENTS + 2) + 16
 

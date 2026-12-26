@@ -41,6 +41,9 @@ interface ToolPopupHost : SwatchHost {
     /** Apply and persist a tool's style. */
     fun updateToolConfig(tool: Tool, config: ToolConfig)
 
+    /** Incremented when a tool style changes, so chrome can refresh its combined ink control. */
+    val hostToolStyleVersion: Int get() = 0
+
     /** The app's preferences, where the select popup's Snap rotation lives. */
     val hostPreferences: com.xnotes.settings.Preferences
 

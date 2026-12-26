@@ -180,6 +180,8 @@ data class ToolConfig(
     val opacity: Double = 0.5,
     /** The width slider's Expand range switch: a wider range in half steps. Pens and highlighter; never written to a file. */
     val expandRange: Boolean = false,
+    /** Rainbow pen: a gradient rainbow across the stroke, independent of neon glow and the app theme. */
+    val rainbow: Boolean = false,
 ) {
     /** A finger's move turned into the view's move: locked axes drop out, the rest is scaled (1 -> 0.2x, 10 -> 3x). */
     fun panDelta(dx: Double, dy: Double): Pt {

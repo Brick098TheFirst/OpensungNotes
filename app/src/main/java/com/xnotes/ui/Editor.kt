@@ -671,6 +671,13 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     var tool by mutableStateOf(Tool.DEFAULT)
         private set
 
+    /** Change style is a deliberate tap-to-apply mode, not an ordinary pen or selection tool. */
+    var styleApplyArmed by mutableStateOf(false)
+        private set
+    private var styleApplyColor: Rgba? = null
+    private var styleApplyWidth: Double? = null
+    private var styleApplyRainbow: Boolean? = null
+
     /** This note's last pen and selection kinds, shown on their merged toolbar buttons. */
     var lastPen by mutableStateOf(Tool.PEN)
         private set
@@ -2036,6 +2043,8 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     init {
         com.xnotes.platform.MathRendering.addListener(mathLanded)
         if (pane == Pane.PRIMARY) reloadTemplateLibrary()
+        controller.styleApplyHandler = { applyStyleAt(it) }
+        controller.styleApplyEnabled = { styleApplyArmed }
         view.input = { ev ->
             // Any fresh canvas touch quietly retires the flow action bar and still does its job.
             when (ev.actionMasked) {
@@ -8852,6 +8861,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     // --- tools & colour ---
 
     fun selectTool(t: Tool) {
+        cancelStyleApply()
         // The markup tool marks a PDF's text: a note without one gets Pan, and the next with one gets it back.
         markupResting = t == Tool.MARKUP && !hasPdf
         val armed = if (markupResting) Tool.PAN else t
@@ -8859,6 +8869,52 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         tool = armed
         if (armed in Tool.PENS) lastPen = armed
         if (armed in Tool.SELECTIONS) lastSelection = armed
+    }
+
+    /** Open the real text editor/IME from the standalone keyboard control. */
+    fun showStandaloneKeyboard() {
+        if (canvasOpen) {
+            infinite.showStandaloneKeyboard()
+            return
+        }
+        if (readOnly) return
+        selectTool(Tool.TEXT)
+        if (flowText.active) {
+            flowText.requestIme()
+            return
+        }
+        // A programmatic tap uses the same hit testing as a text-tool touch. If the centre is
+        // empty, start at the document end rather than showing an IME with no editing session.
+        val center = com.xnotes.core.geometry.Pt(state.viewportW / 2.0, state.viewportH / 2.0)
+        flowText.tapAt(state.viewportToContent(center))
+        if (!flowText.active) flowText.startSession(FlowRange.caret(state.document.flow.endPos()))
+        else flowText.requestIme()
+    }
+
+    /** Arm colour/thickness/rainbow application to the next handwriting tap. */
+    fun armStyleApply(color: Rgba?, width: Double?, rainbow: Boolean?) {
+        if (canvasOpen) {
+            infinite.armStyleApply(color, width, rainbow)
+            return
+        }
+        styleApplyColor = color
+        styleApplyWidth = width
+        styleApplyRainbow = rainbow
+        styleApplyArmed = true
+        controller.clearSelection()
+    }
+
+    fun cancelStyleApply() {
+        styleApplyArmed = false
+        infiniteOrNull?.cancelStyleApply()
+    }
+
+    private fun applyStyleAt(content: com.xnotes.core.geometry.Pt): Boolean {
+        if (!styleApplyArmed) return false
+        val applied = controller.applyStyleAt(content, styleApplyColor, styleApplyWidth, styleApplyRainbow)
+        if (applied) styleApplyArmed = false
+        // An empty tap is consumed too; it never starts a pen stroke or a pan.
+        return true
     }
 
     private fun restoreToolKinds(saved: com.xnotes.platform.ViewStateStore.View?) {
@@ -9124,6 +9180,30 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
 
     override fun updateToolConfig(tool: Tool, config: com.xnotes.core.tools.ToolConfig) {
         controller.setToolConfig(tool, config.copy(rgba = controller.inkColor))
+        toolConfigTick++
+    }
+
+    override val hostToolStyleVersion: Int get() = toolConfigTick
+
+    /** The pen configured by the standalone OpenSung colour/thickness control. */
+    val standaloneStyleTool: Tool get() = if (tool in Tool.PENS || tool == Tool.HIGHLIGHTER) tool else lastPen
+
+    /** Live style, including ink chosen through either toolbar. */
+    fun standaloneStyleConfig(): com.xnotes.core.tools.ToolConfig {
+        toolConfigTick // recompose the standalone control when its stored style changes
+        return controller.configFor(standaloneStyleTool).copy(rgba = controller.inkColor)
+    }
+
+    /** Set the ink used by the standalone OpenSung colour/thickness control. */
+    fun setStandaloneStyle(color: Rgba, width: Double, rainbow: Boolean) {
+        val target = standaloneStyleTool
+        toolbarColors.indexOf(color).takeIf { it >= 0 }?.let { activeColorIndex = it }
+        controller.pickInk(color)
+        controller.setToolConfig(target, controller.configFor(target).copy(
+            rgba = color,
+            baseWidth = width,
+            rainbow = rainbow,
+        ))
         toolConfigTick++
     }
 
@@ -10312,8 +10392,8 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
 
     override fun resizeSelection(width: Double, height: Double) = controller.resizeSelection(width, height)
 
-    override fun restyleSelection(color: Rgba?, width: Double?, preview: Boolean) {
-        controller.restyleSelection(color, width, preview)
+    override fun restyleSelection(color: Rgba?, width: Double?, preview: Boolean, rainbow: Boolean?) {
+        controller.restyleSelection(color, width, preview, rainbow)
         if (!preview) color?.let { settings = settings.rememberColor(it) }
     }
 

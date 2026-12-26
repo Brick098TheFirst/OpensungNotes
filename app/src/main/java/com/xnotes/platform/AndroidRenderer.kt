@@ -5,6 +5,8 @@ import android.graphics.Canvas
 import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.LinearGradient
+import android.graphics.Shader
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
@@ -177,14 +179,75 @@ class AndroidRenderer(private val canvas: Canvas) : Renderer {
         fillDiskRibbon(centers, radii, 0, minOf(centers.size / 2, radii.size), color)
 
     override fun fillDiskRibbon(centers: FloatArray, radii: FloatArray, from: Int, count: Int, color: Rgba) {
-        if (count <= 0) return
+        paintRibbon(centers, radii, from, count, color, rainbow = false)
+    }
+
+    override fun fillRainbowDiskRibbon(centers: FloatArray, radii: FloatArray, color: Rgba) {
+        val available = minOf(centers.size / 2, radii.size)
+        fillRainbowDiskRibbon(centers, radii, 0, available, color, available)
+    }
+
+    override fun fillRainbowDiskRibbon(
+        centers: FloatArray,
+        radii: FloatArray,
+        from: Int,
+        count: Int,
+        color: Rgba,
+        totalCount: Int,
+    ) {
+        paintRibbon(centers, radii, from, count, color, rainbow = true, totalCount = totalCount)
+    }
+
+    private fun paintRibbon(
+        centers: FloatArray,
+        radii: FloatArray,
+        from: Int,
+        count: Int,
+        color: Rgba,
+        rainbow: Boolean,
+        totalCount: Int = minOf(centers.size / 2, radii.size),
+    ) {
+        val available = minOf(centers.size / 2, radii.size)
+        if (from < 0 || count <= 0 || from > available - count) return
         fillPaint.color = color.toArgb()
         val path = Path().apply { fillType = Path.FillType.WINDING }
         if (count == 1 && radii[from] > 0f) path.addCircle(centers[2 * from], centers[2 * from + 1], radii[from], Path.Direction.CW)
         for (i in from until from + count - 1) {
             addCapsule(path, centers[2 * i], centers[2 * i + 1], radii[i], centers[2 * i + 2], centers[2 * i + 3], radii[i + 1])
         }
+        if (rainbow) {
+            // A live run uses the whole centreline's endpoints, not its own first and last point,
+            // so separately uploaded runs continue the same ramp.
+            val total = totalCount.coerceIn(from + count, available)
+            val last = total - 1
+            // The shader carries the ink alpha. Keep Paint's colour opaque so a backend that
+            // modulates shader colours by Paint alpha cannot apply that alpha twice.
+            fillPaint.color = color.withAlpha(255).toArgb()
+            fillPaint.shader = rainbowShader(
+                centers[0], centers[1], centers[2 * last], centers[2 * last + 1], color,
+            )
+        }
         canvas.drawPath(path, fillPaint)
+        fillPaint.shader = null
+        if (rainbow) fillPaint.color = color.toArgb()
+    }
+
+    private fun rainbowShader(x0: Float, y0: Float, x1: Float, y1: Float, color: Rgba): Shader {
+        val stops = com.xnotes.core.stroke.RAINBOW_STOPS.map { it.withAlpha(color.a).toArgb() }.toIntArray()
+        val positions = FloatArray(stops.size) { it.toFloat() / (stops.size - 1) }
+        val dx = x1 - x0
+        val dy = y1 - y0
+        return if (dx * dx + dy * dy < 0.000001f) {
+            // A dot has one centreline fraction. Do not let its colour depend on where the dot
+            // happens to sit in canvas coordinates.
+            val constant = com.xnotes.core.stroke.rainbowColor(0.0, color.a).toArgb()
+            LinearGradient(
+                0f, 0f, 1f, 0f,
+                intArrayOf(constant, constant), floatArrayOf(0f, 1f), Shader.TileMode.CLAMP,
+            )
+        } else {
+            LinearGradient(x0, y0, x1, y1, stops, positions, Shader.TileMode.CLAMP)
+        }
     }
 
     private val tangents = DoubleArray(4) // scratch, so a dense page allocates nothing per point
@@ -262,18 +325,40 @@ class AndroidRenderer(private val canvas: Canvas) : Renderer {
     override fun strokePolyline(points: List<Pt>, pen: Pen) {
         if (points.size < 2) return
         applyPen(pen)
-        canvas.drawPath(buildPath(points, close = false, FillRule.NONZERO), strokePaint)
+        val path = buildPath(points, close = false, FillRule.NONZERO)
+        if (pen.rainbow) {
+            val first = points.first()
+            val last = points.last()
+            strokePaint.color = pen.color.withAlpha(255).toArgb()
+            strokePaint.shader = rainbowShader(first.x.toFloat(), first.y.toFloat(), last.x.toFloat(), last.y.toFloat(), pen.color)
+        }
+        canvas.drawPath(path, strokePaint)
+        strokePaint.shader = null
+        if (pen.rainbow) strokePaint.color = pen.color.toArgb()
     }
 
     override fun strokePolyline(pts: FloatArray, pen: Pen) = strokePolyline(pts, 0, pts.size / 2, pen)
 
     override fun strokePolyline(pts: FloatArray, from: Int, count: Int, pen: Pen) {
-        if (count < 2) return
+        val available = pts.size / 2
+        if (from < 0 || count < 2 || from > available - count) return
         applyPen(pen)
         val path = Path()
         path.moveTo(pts[2 * from], pts[2 * from + 1])
         for (i in 1 until count) path.lineTo(pts[2 * (from + i)], pts[2 * (from + i) + 1])
+        if (pen.rainbow) {
+            val whole = pen.rainbowTotalCount > 0
+            val total = if (whole) pen.rainbowTotalCount.coerceIn(from + count, available) else from + count
+            val first = if (whole) 0 else from
+            val last = if (whole) total - 1 else from + count - 1
+            strokePaint.color = pen.color.withAlpha(255).toArgb()
+            strokePaint.shader = rainbowShader(
+                pts[2 * first], pts[2 * first + 1], pts[2 * last], pts[2 * last + 1], pen.color,
+            )
+        }
         canvas.drawPath(path, strokePaint)
+        strokePaint.shader = null
+        if (pen.rainbow) strokePaint.color = pen.color.toArgb()
     }
 
     override fun strokePolygon(points: List<Pt>, pen: Pen) {
