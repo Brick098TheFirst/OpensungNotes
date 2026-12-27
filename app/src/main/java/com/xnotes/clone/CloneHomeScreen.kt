@@ -475,6 +475,8 @@ internal fun CloneHomeScreen(
         }
         AnimatedVisibility(
             visible = drawerOpen,
+            // Outrank the scrim so drawer rows receive touches as well as drawing above it.
+            modifier = Modifier.zIndex(5f),
             enter = slideInHorizontally(animationSpec = tween(150), initialOffsetX = { -it }),
             exit = slideOutHorizontally(animationSpec = tween(150), targetOffsetX = { -it }),
         ) {
