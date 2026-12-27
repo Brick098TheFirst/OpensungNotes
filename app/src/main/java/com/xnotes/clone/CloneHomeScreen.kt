@@ -462,32 +462,36 @@ internal fun CloneHomeScreen(
             }
         }
 
-        AnimatedVisibility(
-            visible = drawerOpen,
-            enter = fadeIn(animationSpec = tween(150)),
-            exit = fadeOut(animationSpec = tween(150)),
-            modifier = Modifier.fillMaxSize().zIndex(4f),
-        ) {
-            Box(
-                Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f))
-                    .clickable(onClick = { drawerOpen = false }),
-            )
-        }
-        AnimatedVisibility(
-            visible = drawerOpen,
-            enter = slideInHorizontally(animationSpec = tween(150), initialOffsetX = { -it }),
-            exit = slideOutHorizontally(animationSpec = tween(150), targetOffsetX = { -it }),
-        ) {
-            CloneHomeDrawer(
-                tokens = tokens,
-                onHome = { showHomeMode(CloneHomeMode.FOLDERS) },
-                onAllNotes = { showHomeMode(CloneHomeMode.ALL_NOTES) },
-                onFavorites = { showHomeMode(CloneHomeMode.FAVORITES) },
-                onManageFolders = { showManageFolders() },
-                onTrash = { drawerOpen = false; destination = CloneDestination.TRASH },
-                onSettings = { drawerOpen = false; destination = CloneDestination.SETTINGS },
-                onAbout = { drawerOpen = false; destination = CloneDestination.ABOUT },
-            )
+        // Keep the scrim and drawer in one overlay so their drawing and touch order stay
+        // aligned. The drawer is after the scrim and therefore receives taps first.
+        Box(Modifier.fillMaxSize().zIndex(if (drawerOpen) 4f else 0f)) {
+            AnimatedVisibility(
+                visible = drawerOpen,
+                enter = fadeIn(animationSpec = tween(150)),
+                exit = fadeOut(animationSpec = tween(150)),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                Box(
+                    Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f))
+                        .clickable(onClick = { drawerOpen = false }),
+                )
+            }
+            AnimatedVisibility(
+                visible = drawerOpen,
+                enter = slideInHorizontally(animationSpec = tween(150), initialOffsetX = { -it }),
+                exit = slideOutHorizontally(animationSpec = tween(150), targetOffsetX = { -it }),
+            ) {
+                CloneHomeDrawer(
+                    tokens = tokens,
+                    onHome = { showHomeMode(CloneHomeMode.FOLDERS) },
+                    onAllNotes = { showHomeMode(CloneHomeMode.ALL_NOTES) },
+                    onFavorites = { showHomeMode(CloneHomeMode.FAVORITES) },
+                    onManageFolders = { showManageFolders() },
+                    onTrash = { drawerOpen = false; destination = CloneDestination.TRASH },
+                    onSettings = { drawerOpen = false; destination = CloneDestination.SETTINGS },
+                    onAbout = { drawerOpen = false; destination = CloneDestination.ABOUT },
+                )
+            }
         }
 
         message?.let { text ->
@@ -946,7 +950,7 @@ private fun CloneHomeDrawer(
     onAbout: () -> Unit,
 ) {
     Surface(
-        Modifier.width(280.dp).fillMaxHeight().zIndex(5f),
+        Modifier.width(280.dp).fillMaxHeight(),
         color = tokens.home,
     ) {
         Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState())) {
