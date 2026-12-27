@@ -8,9 +8,9 @@ Every target control/feature must have a `KEEP`, `ADAPT`, `BUILD`, or `REMOVE` d
 
 ## Engine and platform differences
 
-| Target behaviour | Sponka base / platform reality | Decision | Required proof before done |
+| Target behaviour | Opensung Notes base / platform reality | Decision | Required proof before done |
 |---|---|---|---|
-| Samsung infinite/individual page structure | Sponka is the stated infinite-canvas engine base; Samsung documents both Individual pages and Infinite scrolling | **ADAPT** | Audited document/page model, reference page sorter, and screenshot pair |
+| Samsung infinite/individual page structure | Opensung Notes is the stated infinite-canvas engine base; Samsung documents both Individual pages and Infinite scrolling | **ADAPT** | Audited document/page model, reference page sorter, and screenshot pair |
 | Samsung `.sdocx` file compatibility | No Samsung code, format implementation, or decompiled asset was inspected | **REMOVE / NOT CLAIMED** | Explicit interoperability test if compatibility is ever requested; no current claim |
 | Samsung Galaxy AI / Note Assist / math solver | Vendor model, Samsung account, network, and service are unavailable under project constraints | **REMOVE** | Document the omission; do not add disabled vendor buttons |
 | AI-generated covers/transcript/PDF translation | Requires Galaxy AI/vendor service and account; PDF translation also has persistence limits | **REMOVE** | Document omission; manual cover and local export remain separate features |
@@ -40,7 +40,7 @@ Every target control/feature must have a `KEEP`, `ADAPT`, `BUILD`, or `REMOVE` d
 
 ## Every removed target capability
 
-These removals apply only to the new clone scope, as requested by the user. Existing Sponka functionality is preserved.
+These removals apply only to the new clone scope, as requested by the user. Existing Opensung Notes functionality is preserved.
 
 The following are named so that later UI work cannot accidentally reproduce them as disabled controls:
 

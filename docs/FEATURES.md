@@ -8,11 +8,11 @@
 
 ## Decision rules and status
 
-**Recorded user scope:** vendor-only Samsung AI, account, cloud, and collaboration features are excluded from the new clone scope. `REMOVE` below applies only to that new scope; existing Sponka functionality is preserved and is not being removed.
+**Recorded user scope:** vendor-only Samsung AI, account, cloud, and collaboration features are excluded from the new clone scope. `REMOVE` below applies only to that new scope; existing Opensung Notes functionality is preserved and is not being removed.
 
 Each row has exactly one decision:
 
-- **KEEP** — the supplied Sponka base is documented to contain the engine capability and the target research agrees. Engine-only; this does **not** mean keeping Sponka chrome. An engine audit is still required before a slice.
+- **KEEP** — the supplied Opensung Notes base is documented to contain the engine capability and the target research agrees. Engine-only; this does **not** mean keeping Opensung Notes chrome. An engine audit is still required before a slice.
 - **ADAPT** — the target idea is retained, but the implementation must use a documented Android/local substitute or a platform limit requires a difference. No substitute is claimed to work until its slice is verified.
 - **BUILD** — new UI or local logic is required. `NOT STARTED` means awaiting Phase 0 approval; experimental preview code does not change that status. `BLOCKED` means the reference is insufficient and the control must not be built yet.
 - **REMOVE** — the feature depends on a missing Samsung/vendor capability or conflicts with the offline-first/no-vendor-SDK constraint. The missing capability is named; it is not hidden behind a disabled button.
@@ -23,7 +23,7 @@ No row below is a completion claim. There are no approved clone screenshots or g
 
 | ID | Engine capability | Target evidence | Decision | Scope / reason |
 |---|---|---|---|---|
-| ENG-01 | Canvas, stroke model, and stylus/touch input | Handwriting/drawing and pinch input in [S04](https://www.samsung.com/us/support/answer/ANS10003634/) and [S06](https://www.samsung.com/us/support/answer/ANS10001469/) | **KEEP** | The brief explicitly identifies Sponka's ink engine as the base to keep. Prediction/recognition is not included in this KEEP decision. |
+| ENG-01 | Canvas, stroke model, and stylus/touch input | Handwriting/drawing and pinch input in [S04](https://www.samsung.com/us/support/answer/ANS10003634/) and [S06](https://www.samsung.com/us/support/answer/ANS10001469/) | **KEEP** | The brief explicitly identifies the Opensung Notes ink engine as the base to keep. Prediction/recognition is not included in this KEEP decision. |
 | ENG-02 | History and undo/redo | Editor undo/redo in [S06](https://www.samsung.com/us/support/answer/ANS10001469/) and [S08](https://www.androidpolice.com/samsung-notes-tips-tricks/) | **KEEP** | Engine history only; new Samsung-style toolbar chrome is separate. |
 | ENG-03 | Serialization and document model | Native notes and imported documents in [S01](https://galaxystore.samsung.com/detail/com.samsung.android.app.notes) and [S10](https://www.samsung.com/us/support/answer/ANS10002404/) | **ADAPT** | Retain the engine after audit, but do not claim Samsung `.sdocx` compatibility or copy Samsung code/format implementation. |
 | ENG-04 | Document import/render | PDF import and annotation in [S10](https://www.samsung.com/us/support/answer/ANS10002404/) | **ADAPT** | Use the existing renderer after audit plus Android PDF rendering where needed; original PDF text remains non-editable as documented. |
@@ -139,6 +139,6 @@ The counts below are the same inventory counts used in [RESEARCH.md](RESEARCH.md
 Please review the counts and gaps above and choose the target build/device when ready. Screenshots or a recording are optional stronger evidence, not a prerequisite for the already-started provisional draft. Until research agreement is recorded:
 
 - no `design/` tokens or shared chrome are approved;
-- no Sponka screen was opened for inspiration;
+- no Opensung Notes screen was opened for inspiration;
 - the provisional preview draft is not represented as a completed feature or parity verification;
 - all screenshot-pair fields in [PARITY.md](PARITY.md) remain unchecked.

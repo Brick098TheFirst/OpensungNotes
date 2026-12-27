@@ -1,4 +1,4 @@
-OpenSung Notes is a notebook, infinite canvas, e-reader and sketchbook in one app. It started as a fork of xnotes and stays compatible with it.
+Opensung Notes is a notebook, infinite canvas, e-reader and sketchbook in one app. It started as a fork of xnotes and stays compatible with it.
 
 <b>Features</b>
 <ul>
@@ -11,7 +11,7 @@ OpenSung Notes is a notebook, infinite canvas, e-reader and sketchbook in one ap
 <li>No accounts, no ads, no tracking</li>
 </ul>
 
-The full list of features is at https://github.com/NeDDy3z/Sponka/blob/master/ADDITIONS.md
+The full list of features is at https://github.com/Brick098TheFirst/OpensungNotes/blob/master/ADDITIONS.md
 
 <b>F-Droid version</b>
 This version has no handwriting or math recognition (OCR), because it depends on ML Kit, which is not free software. A free replacement is being worked on. Google Drive sync is also not available.

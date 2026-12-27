@@ -14,7 +14,7 @@
 3. Optional evidence: capture the complete **drawer**, **list overflow**, **editor overflow**, **insert**, and **settings** menus in order. The sources name items but do not prove the current complete order.
 4. Optional evidence: capture **empty list**, **empty folder**, **long list**, **locked note/unlock**, **read-only PDF**, **loading**, **error**, and **permission denied** states. None was reachable in this research environment; these states remain UNVERIFIED.
 5. Optional evidence: device density/resolution or original Android screenshots would allow dp/sp/radius measurements to be verified. The inspected images do not carry density metadata.
-6. **Recorded scope decision:** vendor-only Samsung AI, account, cloud, and collaboration features are **not in the new clone scope**. Existing Sponka functionality remains intact; this decision does not remove any existing application capability.
+6. **Recorded scope decision:** vendor-only Samsung AI, account, cloud, and collaboration features are **not in the new clone scope**. Existing Opensung Notes functionality remains intact; this decision does not remove any existing application capability.
 7. The official store listings contain multiple screenshot sets, but the local `CAND-*` files have not been mapped to those numbered images. Please supply clearer same-version images or permission to inspect them; no controls have been inferred from uninspected images.
 8. A third-party 2026 guide mentions tables, and an unofficial One UI 9.5 report mentions a newer card grid/cover/transcript design. Both are **unverified for the provisional target** and are not controls in this inventory.
 9. Optional evidence: capture the eraser modes and favourite-pen panel on the target device. Their behavioural cross-checks currently rely on Samsung-originated documentation, candidate images, or a search-only snippet; independent corroboration is incomplete.
@@ -220,7 +220,7 @@ The 180×320 candidate shows the following rows in order. Labels are visible-tex
 ## Explicit non-inventory / rejected evidence
 
 - No APK was downloaded, decompiled, or used for assets/code.
-- No Sponka screen file was opened for inspiration. A separate provisional preview UI draft was started after the user’s instruction; no `design/` code or approved theme layer was written.
+- No Opensung Notes screen file was opened for inspiration. A separate provisional preview UI draft was started after the user’s instruction; no `design/` code or approved theme layer was written.
 - The One UI 9.5 article [S15] is not treated as stable evidence. Its reported Today/This month sections, two-column card grid, transcript cards, and simplified editor remain open questions.
 - The third-party table-insertion mention is retained only as an unverified discovery in `INSERT`; it is not a built or approved control.
 - OS status/navigation bars, keyboard-specific icons, and device mockup furniture are excluded from app control counts.
