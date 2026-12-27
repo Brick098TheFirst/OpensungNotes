@@ -1,141 +1,78 @@
 <div align="center">
 
-### **Opensung Notes**
+<img src="docs/app_icon.png" width="128" height="128" alt="Opensung Notes app icon" />
 
-<img src="docs/banner.png" height="96" alt="Opensung Notes" />
+# Opensung Notes
 
-### **Created from xnotes, ready for so much more.**
-
-Your new notebook, infinite canvas, e-reader, and sketchbook - *built into a single natural, modular and expandable thinking space*. Take what you need and let the rest stay out of your way.
+**Notebook, infinite canvas, e-reader, and sketchbook in one Android app.**
 
 <p>
 <a href="https://github.com/Brick098TheFirst/OpensungNotes/releases/latest"><img src="https://img.shields.io/github/v/release/Brick098TheFirst/OpensungNotes?style=flat-square&label=release&color=blue" alt="Release" /></a>
 <a href="https://github.com/Brick098TheFirst/OpensungNotes/releases"><img src="https://img.shields.io/github/downloads/Brick098TheFirst/OpensungNotes/total?style=flat-square&label=downloads&color=2ea44f" alt="Downloads" /></a>
-<a href="https://github.com/Brick098TheFirst/OpensungNotes/commits"><img src="https://img.shields.io/github/last-commit/Brick098TheFirst/OpensungNotes?style=flat-square&color=555555" alt="Last Commit" /></a>
 <img src="https://img.shields.io/badge/Android-8.0%2B-3ddc84?style=flat-square&logo=android&logoColor=white" alt="Android 8.0+" />
 <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-orange?style=flat-square" alt="License: MIT" /></a>
 </p>
 
-<p>
-<a href="#install">Install</a> |
-<a href="ADDITIONS.md">Features (70+)</a> |
-<a href="#roadmap">Roadmap</a> |
-<a href="#reporting-issues">Issues</a> |
-<a href="#disclaimer">Disclaimer</a> |
-<a href="#special-thanks">Special thanks</a> |
-<a href="#license">License</a> |
-<a href="#privacy">Privacy</a>
-</p>
-
 </div>
 
-> [!IMPORTANT]
-> **Looking for App Screenshots!**
-> We'd love to feature your setup! If you'd like to share a screenshot of your notes, please submit it in [Issue #181](https://github.com/Brick098TheFirst/OpensungNotes/issues/181). With your permission, we will showcase it in this repository and on our app store listings - with full credit to you.
+Opensung Notes started as a fork of [xnotes](https://github.com/shardulvs/xnotes-android) and has grown into its own notes and infinite-canvas project. It remains compatible with xnotes, although some Opensung Notes-specific data may not survive when a file is saved in xnotes. See [ADDITIONS.md](ADDITIONS.md) for compatibility notes.
 
+## Features
 
-## Why **Opensung Notes**?
+- **Handwriting and drawing:** pens, highlighters, shapes, tables, images, audio recordings, and animated GIFs.
+- **Infinite canvas:** colourful tabs, split view, page modes, templates, document links, custom toolbars, selection tools, erasers, colour tools, margins, and background presets.
+- **Documents and files:** read and annotate PDFs, import images and many document formats into notes, and export notes and settings.
+- **Writing and maths:** handwriting-to-text and handwriting-to-math, math training, and equation detection. Availability depends on the build flavour and the recognition model or LLM provider you choose.
+- **Sync:** Filen and Nextcloud sync, sync logs and notifications, and reading-position sync.
+- **Local-first use:** notes and canvases stay on your device; optional sync and LLM services are used only when you configure them.
 
-**Opensung Notes** started as a personal fork of [xnotes](https://github.com/shardulvs/xnotes-android) to add day-to-day essentials like Cloud sync and tabs, and has since grown into its own project.
-
-* **70+ features** of its own - see the [**full list**](ADDITIONS.md)
-
-* **In sync & backwards-compatible** with upstream xnotes
-
-* **Free & open-source** - committed to [long-term support](https://github.com/Brick098TheFirst/OpensungNotes/discussions/128) with no accounts, ads, or lock-in... EVER
-
-* **Coming to other platforms** - Q1 2027
-
-## Roadmap
-
-<p>
-<a href="https://github.com/users/NeDDy3z/projects/6"><img src="https://img.shields.io/badge/roadmap-board-0969da?style=flat-square" alt="Roadmap Board" /></a>
-<a href="https://github.com/Brick098TheFirst/OpensungNotes/issues?q=is%3Aopen+label%3Aroadmap"><img src="https://img.shields.io/github/issues/Brick098TheFirst/OpensungNotes/roadmap?style=flat-square&label=planned%20items&color=8957e5" alt="Planned Items" /></a>
-<a href="https://github.com/Brick098TheFirst/OpensungNotes/milestones"><img src="https://img.shields.io/github/milestones/progress-percent/Brick098TheFirst/OpensungNotes/1?style=flat-square&label=next%20milestone&color=2ea44f" alt="Next Milestone" /></a>
-</p>
-
-Everything planned and done is on the [roadmap board](https://github.com/users/NeDDy3z/projects/6), sorted by size and priority.
-
-Some of the major features planned for the near future:
-- **Drawing & Painting**
-- **Real-time Collaboration**
-- **Additional Cloud Sync Providers**
-- **Other platforms**
-
-> Beyond these milestones, I do my best to implement community requests, though I have to prioritize some over others. As a general rule: if I assign myself to an issue, it means it is either actively in development or next in line :))
-> - Mr Smiley Face (project creator)
+See the [full feature list](ADDITIONS.md) for all additions and compatibility details.
 
 ## Install
 
-<table align="center">
-<tr>
-<td align="center">
-<a href="https://play.google.com/store/apps/details?id=com.neddy.nnotes"><img src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png" height="80" alt="Google Play" /></a>
-</td>
-<td align="center">
-<a href="https://f-droid.org/packages/com.neddy.nnotes"><img src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png" height="80" alt="F-Droid" /></a>
-</td>
-<td align="center">
-<a href="https://github.com/Brick098TheFirst/OpensungNotes/releases/latest"><img src="https://raw.githubusercontent.com/Kunzisoft/Github-badge/main/get-it-on-github.png" height="80" alt="GitHub" /></a>
-</td>
-</tr>
-</table>
+- [Google Play](https://play.google.com/store/apps/details?id=com.neddy.nnotes)
+- [F-Droid](https://f-droid.org/packages/com.neddy.nnotes)
+- [GitHub releases](https://github.com/Brick098TheFirst/OpensungNotes/releases/latest)
 
-The GitHub version updates itself from inside the app. If you prefer, you can also get it through [Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/Brick098TheFirst/OpensungNotes).
+The GitHub version can update itself from inside the app. You can also use [Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/Brick098TheFirst/OpensungNotes).
 
-### Versioning
+## Build from source
 
-Releases follow `{major}.{minor}.{patch}` (for example, `1.19.11`). Releases up to `0.9.13-1.19.10` were named `{xnotes version}-{Opensung Notes version}`.
+Requires **JDK 17**.
 
-### Build it yourself
-
-Requires **JDK 17** (the project pins Java 17):
-
-```
+```sh
 git clone https://github.com/Brick098TheFirst/OpensungNotes.git
 cd OpensungNotes
 JAVA_HOME=/path/to/jdk-17 ./gradlew assembleGithubDebug
 ```
 
-There are three build flavors, one per channel:
+The project provides three build flavours:
 
-| Flavor | Release task | Differences |
-| ----- | ----- | ----- |
-| `github` | `assembleGithubRelease` | Built-in updater. ONNX Runtime is downloaded with the math add-on |
-| `play` | `bundlePlayRelease` | No updater. ONNX Runtime is bundled, since Play does not allow downloading native code |
-| `fdroid` | `assembleFdroidRelease` | No updater, no handwriting or math recognition (ML Kit is not free software) |
+| Flavour | Release task | Differences |
+| --- | --- | --- |
+| `github` | `assembleGithubRelease` | Built-in updater; ONNX Runtime is downloaded with the math add-on. |
+| `play` | `bundlePlayRelease` | No updater; ONNX Runtime is bundled. |
+| `fdroid` | `assembleFdroidRelease` | No updater and no handwriting or math recognition. |
 
-## Reporting issues
+## Acknowledgements
 
-Please open a separate [issue](https://github.com/Brick098TheFirst/OpensungNotes/issues/new/choose) for each bug or idea instead of bundling them together - it helps us track and resolve everything more efficiently.
+- **Mr Smiley Face** — creator of Opensung Notes.
+- **AI-assisted development** — AI tools were used during development.
+- **Testing** — the project owner tested the app.
+- **xnotes** — [@shardulvs](https://github.com/shardulvs) for creating the original app and providing its foundation.
+- **Icon and repository contributions** — [@failure-404](https://github.com/failure-404) for earlier app-icon artwork and repository and idea contributions.
+- **Opensung Notes contributors** — for testing, ideas, translations, and improvements.
 
-## Disclaimer
+## AI usage and disclaimer
+
+AI tools were used during development. AI-assisted changes should be reviewed and tested before release.
 
 Opensung Notes is an independent project and is not affiliated with, endorsed by, or sponsored by Samsung.
 
-We know many of you want to know whether AI is used in the apps you rely on, and we think that's fair, so we want to be open about it from the start. 
+## Privacy and support
 
-The Opensung Notes team uses LLMs as a tool - mainly for research, code review and translations. Every AI-assisted change is manually reviewed and tested before release, because AI should help with human work under supervision, never replace it.
-
-English and Czech are the only fully supported translations, checked and corrected by native speakers. All other languages are LLM-generated without a review process involving native speakers. However, they have been used by regular users for some time now without any reports of wrong translations, but if you spot a problem or want to help, please report it [here](https://github.com/Brick098TheFirst/OpensungNotes/issues/new?title=Incorrect+Translation&labels=translation&assignees=NeDDy3z&body=Language%3A%0ALocation%3A%0AIncorrect%3A%0AFix%3A).
-
-## Special thanks
-
-- [@shardulvs](https://github.com/shardulvs) for creating xnotes
-- [@failure-404](https://github.com/failure-404) for creating the app icon and for a lot of help with managing the repository and coming up with ideas.
-
-## Project credits
-
-- **Created by Mr Smiley Face.**
-- **AI-assisted development:** AI tools were used during development.
-- **Testing:** The project owner tested the app.
+Opensung Notes stores notes locally. Optional cloud sync and user-configured LLM features involve the services you choose. See [PRIVACY.md](PRIVACY.md) for data-handling details and [SUPPORT.md](SUPPORT.md) for help and issue reporting.
 
 ## License
 
-Released under the MIT License. See [LICENSE](LICENSE).
-
-Opensung Notes (formerly n-notes) uses the [xnotes](https://github.com/shardulvs/xnotes-android) app as its base, and has grown and changed a lot since then.
-
-## Privacy
-
-Opensung Notes collects no data. See the [privacy policy](PRIVACY.md).
+Opensung Notes is released under the [MIT License](LICENSE).
