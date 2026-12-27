@@ -2,7 +2,7 @@
 
 Last updated: November 27, 2026
 
-Sponka is an open source notes app for Android. It has no accounts, no ads, no analytics and no tracking. We do not run any servers that receive your data.
+Opensung Notes is an open source notes app for Android. It has no accounts, no ads, no analytics and no tracking. We do not run any servers that receive your data.
 
 ## Your notes stay on your device
 
@@ -32,7 +32,7 @@ We do not sell, rent or share your data. The only data that leaves your device g
 
 ## Children
 
-Sponka is not aimed at children and does not knowingly collect any data from anyone.
+Opensung Notes is not aimed at children and does not knowingly collect any data from anyone.
 
 ## Deleting your data
 
@@ -40,8 +40,8 @@ Uninstalling the app removes its local data. Data you synced to Filen or Nextclo
 
 ## Changes
 
-If this policy changes, the new version will be published in this file and at https://sponka.neddy.dev/privacy-policy.
+If this policy changes, the new version will be published in this file in this repository.
 
 ## Contact
 
-Questions? Open an issue at https://github.com/NeDDy3z/Sponka/issues.
+Questions? Open an issue at https://github.com/Brick098TheFirst/OpensungNotes/issues.

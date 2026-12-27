@@ -1,6 +1,6 @@
-# Contributing to Sponka
+# Contributing to Opensung Notes
 
-Thank you for taking the time to improve Sponka.
+Thank you for taking the time to improve Opensung Notes.
 
 The rules below apply to every pull request. A poorly prepared pull request can take longer to review than the change would take to write from scratch, so pull requests that do not follow these rules may be closed without review.
 
