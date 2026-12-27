@@ -153,7 +153,7 @@ internal fun CloneEditorScreen(
             val bytes = withContext(Dispatchers.IO) {
                 runCatching { file.readBytes() }.getOrNull().also { file.delete() }
             }
-            if (bytes.isNullOrEmpty()) return@launch
+            if (bytes == null || bytes.isEmpty()) return@launch
             if (editor.canvasOpen) editor.infinite.insertImage(bytes) else editor.insertImageAt(bytes, null)
         }
     }
