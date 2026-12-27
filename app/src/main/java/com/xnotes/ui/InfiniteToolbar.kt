@@ -97,6 +97,15 @@ fun InfiniteToolbar(
             }
             CanvasSettingsButton(editor, owner, fullscreen, onToggleFullscreen)
             BarEndGap()
+            if (com.xnotes.BuildConfig.OCR) {
+                ToolbarIcon(
+                    XnotesIcons.scanText,
+                    stringResource(R.string.toolbar_ocr),
+                    active = owner.ocrSelecting,
+                    onClick = { owner.startOcrSelection() },
+                )
+            }
+            BarEndGap()
         },
     ) {
         val sections = editor.toolbarLayout.visibleSections

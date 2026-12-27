@@ -1711,6 +1711,8 @@
     <string name="ocr_handwriting_failed">Handwriting recognition failed: %1$s</string>
     <string name="ocr_no_text">No text recognized</string>
     <string name="ocr_no_math">No math recognized</string>
+    <string name="toolbar_ocr">OCR</string>
+    <string name="ocr_select_handwriting">Select handwriting to convert to text</string>
     <string name="toast_cut">Cut</string>
     <string name="toast_inserted">Inserted</string>
     <string name="toast_deleted">Deleted</string>

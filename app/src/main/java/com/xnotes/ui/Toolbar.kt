@@ -151,6 +151,15 @@ fun Toolbar(
             }
             NoteSettingsButton(editor, fullscreen, onToggleFullscreen, onImportTemplate)
             BarEndGap()
+            if (com.xnotes.BuildConfig.OCR) {
+                ToolbarIcon(
+                    XnotesIcons.scanText,
+                    stringResource(R.string.toolbar_ocr),
+                    active = editor.ocrSelecting,
+                    onClick = { editor.startOcrSelection() },
+                )
+            }
+            BarEndGap()
         },
     ) {
         // The bar is driven by the user-customisable layout; separators sit between non-empty

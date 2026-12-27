@@ -999,6 +999,14 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
 
     override fun convertSelectionToText() = recognizeInkAsText()
 
+    /** The OCR top-bar button: switch to the lasso tool and await an ink selection to convert. */
+    fun startOcrSelection() {
+        if (!com.xnotes.BuildConfig.OCR) return
+        ocrSelecting = true
+        selectTool(Tool.LASSO)
+        showToast(appContext.getString(R.string.ocr_select_handwriting))
+    }
+
     override val canConvertToMath: Boolean get() = com.xnotes.BuildConfig.OCR && com.xnotes.platform.MathOcr.isInstalled(appContext, settings.prefs.mathModel)
 
     /** How many Convert to math runs are still recognizing; the note shows a small progress pill meanwhile. */
@@ -1011,6 +1019,10 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     /** Why the last Convert to math failed, shown on the note until dismissed or a few seconds pass. */
     var mathError by mutableStateOf<String?>(null)
         internal set
+
+    /** While true, the next ink selection is auto-converted to text by the OCR top-bar button. */
+    var ocrSelecting by mutableStateOf(false)
+        private set
 
     override fun convertSelectionToMath() = recognizeInkAsMath()
 
@@ -1307,7 +1319,16 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         onContentChanged = { refreshContent() },
         onViewChanged = { refreshView() },
         onPinchEngaged = { zoomPillShown++ },
-        onSelectionChanged = { selected -> hasSelection = selected; flowSelTick++; refreshTextBar() },
+        onSelectionChanged = { selected ->
+            hasSelection = selected
+            flowSelTick++
+            refreshTextBar()
+            // OCR top-bar button: the next ink selection is converted to text, then mode turns off.
+            if (ocrSelecting && selected && controller.inkSelection() != null) {
+                ocrSelecting = false
+                recognizeInkAsText()
+            }
+        },
         onToolChanged = { t ->
             tool = t
             if (t in Tool.PENS) lastPen = t
