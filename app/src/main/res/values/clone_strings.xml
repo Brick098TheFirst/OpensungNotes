@@ -7,7 +7,7 @@
     <string name="clone_vendor_excluded" translatable="false">Account, cloud, AI and collaboration services are not included.</string>
     <string name="clone_preview_only" translatable="false">Not available in this interface</string>
     <string name="clone_folders" translatable="false">Folders</string>
-    <string name="clone_all_notes" translatable="false">All notes</string>
+    <string name="clone_all_notes" translatable="false">All Notes</string>
     <string name="clone_favorites" translatable="false">Favorites</string>
     <string name="clone_pin_favorite" translatable="false">Pin to favorites</string>
     <string name="clone_unpin_favorite" translatable="false">Remove from favorites</string>
@@ -15,6 +15,7 @@
     <string name="clone_favorite_removed" translatable="false">Removed from favorites</string>
     <string name="clone_no_favorites" translatable="false">No favorites yet</string>
     <string name="clone_trash" translatable="false">Trash</string>
+    <string name="clone_recycle_bin" translatable="false">Recycle Bin</string>
     <string name="clone_manage_folders" translatable="false">Manage folders</string>
     <string name="clone_settings" translatable="false">Settings</string>
     <string name="clone_about" translatable="false">About OpenSung Notes</string>
@@ -34,6 +35,7 @@
     <string name="clone_choose_folder" translatable="false">Choose folder</string>
     <string name="clone_use_app_storage" translatable="false">Use app storage</string>
     <string name="clone_no_notes" translatable="false">No notes yet</string>
+    <string name="clone_no_folders" translatable="false">No folders yet</string>
     <string name="clone_no_notes_hint" translatable="false">Create a note or choose a folder to begin.</string>
     <string name="clone_close" translatable="false">Close</string>
     <string name="clone_back" translatable="false">Back</string>

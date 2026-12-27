@@ -5087,6 +5087,56 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         return paintDocPage(doc, index, w, h, scale, rotation, filter)
     }
 
+    /**
+     * A preview centred on the first page's drawn items rather than on the blank paper around them.
+     * The whole page is rendered first, then its painted item bounds are cropped with a margin. This
+     * keeps drawings near the bottom of a page visible without changing the normal whole-page preview.
+     */
+    private fun renderDocContentPreview(
+        doc: Document,
+        heightPx: Int,
+        filter: com.xnotes.canvas.PdfPageFilter,
+        rotation: Int,
+    ): android.graphics.Bitmap? {
+        val pageIndex = doc.pages.indexOfFirst { it.items.isNotEmpty() }.let { if (it < 0) 0 else it }
+        val page = doc.pages.getOrNull(pageIndex) ?: return null
+        val whole = renderDocPage(doc, pageIndex, heightPx, filter, rotation = 0) ?: return null
+        val bounds = itemsSnapshot(page).map { it.paintBounds() }.reduceOrNull { a, b -> a.union(b) }
+        if (bounds == null || bounds.w <= 0.0 || bounds.h <= 0.0) return rotateThumbnail(whole, rotation)
+        val cover = exportFootprint(doc, page)
+        if (cover.h <= 0.0) return rotateThumbnail(whole, rotation)
+        val scale = heightPx.coerceAtLeast(1) / cover.h
+        val margin = (minOf(whole.width, whole.height) * 0.04).coerceAtLeast(16.0)
+        val contentLeft = (bounds.left - cover.left) * scale
+        val contentTop = (bounds.top - cover.top) * scale
+        val contentRight = (bounds.right - cover.left) * scale
+        val contentBottom = (bounds.bottom - cover.top) * scale
+        if (contentRight <= 0.0 || contentBottom <= 0.0 ||
+            contentLeft >= whole.width || contentTop >= whole.height
+        ) return rotateThumbnail(whole, rotation)
+        val left = (contentLeft - margin).toInt().coerceIn(0, whole.width - 1)
+        val top = (contentTop - margin).toInt().coerceIn(0, whole.height - 1)
+        val right = (contentRight + margin).toInt().coerceIn(left + 1, whole.width)
+        val bottom = (contentBottom + margin).toInt().coerceIn(top + 1, whole.height)
+        val cropped = runCatching {
+            android.graphics.Bitmap.createBitmap(whole, left, top, right - left, bottom - top)
+        }.getOrNull() ?: return rotateThumbnail(whole, rotation)
+        if (cropped !== whole) whole.recycle()
+        return rotateThumbnail(cropped, rotation)
+    }
+
+    /** Turn a thumbnail without changing the view's saved rotation or the source page. */
+    private fun rotateThumbnail(bitmap: android.graphics.Bitmap, rotation: Int): android.graphics.Bitmap {
+        val degrees = ((rotation % 360) + 360) % 360
+        if (degrees == 0) return bitmap
+        val matrix = android.graphics.Matrix().apply { postRotate(degrees.toFloat()) }
+        val turned = android.graphics.Bitmap.createBitmap(
+            bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true,
+        )
+        if (turned !== bitmap) bitmap.recycle()
+        return turned
+    }
+
     /** Page [index] painted from its top-left corner at [scale] onto a [w]×[h] surface, then turned by [rotation]. */
     private fun paintDocPage(
         doc: Document, index: Int, w: Int, h: Int, scale: Double, rotation: Int, filter: com.xnotes.canvas.PdfPageFilter,
@@ -5337,7 +5387,11 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         val old = thumbKey(uri, name, before)
         val new = thumbKey(uri, name, after)
         if (old == new) return
-        for ((from, to) in listOf(old to new, pageThumbKey(old) to pageThumbKey(new))) {
+        for ((from, to) in listOf(
+            old to new,
+            pageThumbKey(old) to pageThumbKey(new),
+            contentThumbKey(old) to contentThumbKey(new),
+        )) {
             val bmp = runCatching { thumbCache.load(from, generation) }.getOrNull() ?: continue
             thumbCache.store(to, bmp, generation)
             publishThumbnail(to, bmp, generation)
@@ -5350,7 +5404,11 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         val newModified = stampOf(newUri)?.modified ?: return
         val old = thumbKey(oldUri, oldName, oldModified)
         val new = thumbKey(newUri, newName, newModified)
-        for ((from, to) in listOf(old to new, pageThumbKey(old) to pageThumbKey(new))) {
+        for ((from, to) in listOf(
+            old to new,
+            pageThumbKey(old) to pageThumbKey(new),
+            contentThumbKey(old) to contentThumbKey(new),
+        )) {
             val bmp = runCatching { thumbCache.load(from, generation) }.getOrNull() ?: continue
             thumbCache.store(to, bmp, generation)
             publishThumbnail(to, bmp, generation)
@@ -5363,6 +5421,53 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     /** An already-rendered whole-page thumbnail for [uri], to seed a tile instantly. */
     fun cachedPageThumb(uri: String, name: String, modified: Long): ImageBitmap? =
         synchronized(noteThumbs) { noteThumbs.get(pageThumbKey(thumbKey(uri, name, modified))) }
+
+    /** The key for a content-centred note preview, beside the whole-page and square-tile keys. */
+    private fun contentThumbKey(tile: String): String = "$tile#content"
+
+    /** An already-loaded content-centred preview, to seed the clone home card instantly. */
+    fun cachedContentPreviewThumb(uri: String, name: String, modified: Long): ImageBitmap? =
+        synchronized(noteThumbs) {
+            val key = if (DocumentKind.ofName(name) == DocumentKind.CANVAS) {
+                pageThumbKey(thumbKey(uri, name, modified))
+            } else {
+                contentThumbKey(thumbKey(uri, name, modified))
+            }
+            noteThumbs.get(key)
+        }
+
+    /**
+     * The clone home preview: canvases use their existing content-bounds renderer; paged notes use
+     * the first page containing items and crop to the painted content. The result is cached and
+     * invalidated with the other document thumbnails.
+     */
+    suspend fun contentPreviewThumbnail(uri: String, name: String, modified: Long): ImageBitmap? {
+        if (!DocumentKind.isDocument(name) || DocumentKind.ofName(name) == DocumentKind.CANVAS) {
+            return pageThumbnail(uri, name, modified)
+        }
+        val generation = thumbnailGeneration
+        val key = contentThumbKey(thumbKey(uri, name, modified))
+        synchronized(noteThumbs) { noteThumbs.get(key)?.let { return it } }
+        return withContext(thumbDispatcher) {
+            delay(150)
+            if (!isActive || !isCurrentThumbnail(generation)) return@withContext null
+            synchronized(noteThumbs) { noteThumbs.get(key)?.let { return@withContext it } }
+            val bmp = thumbCache.load(key, generation) ?: run {
+                val doc = runCatching { readStoredNote(uri, name) }.getOrNull() ?: return@withContext null
+                try {
+                    val vs = viewSettingsFor(uri)
+                    val rendered = renderDocContentPreview(
+                        doc, pageThumbPx, pdfPageFilterFor(vs), vs.rotation,
+                    ) ?: return@withContext null
+                    rendered.also { thumbCache.store(key, it, generation) }
+                } finally {
+                    doc.pdfFile?.delete()
+                    deleteImageTemps(doc)
+                }
+            } ?: return@withContext null
+            publishThumbnail(key, bmp, generation)
+        }
+    }
 
     /**
      * The first page whole, for Gallery and the "Whole page" tiles: [pageThumbPx] tall at the page's own shape,
@@ -5444,9 +5549,14 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
 
     /** Drop a note's cached tile (memory + disk) so it re-renders with fresh content next time it's shown. */
     private fun invalidateThumb(uri: String) {
-        synchronized(noteThumbs) { noteThumbs.remove(uri); noteThumbs.remove(pageThumbKey(uri)) }
+        synchronized(noteThumbs) {
+            noteThumbs.remove(uri)
+            noteThumbs.remove(pageThumbKey(uri))
+            noteThumbs.remove(contentThumbKey(uri))
+        }
         thumbCache.remove(uri)
         thumbCache.remove(pageThumbKey(uri))
+        thumbCache.remove(contentThumbKey(uri))
     }
 
     /**

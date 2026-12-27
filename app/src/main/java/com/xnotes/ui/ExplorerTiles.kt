@@ -228,6 +228,18 @@ internal fun rememberThumb(editor: Editor, entry: BrowseEntry, whole: Boolean): 
     thumb
 }
 
+/** A note preview centred on its drawn content, rather than on blank page margins. */
+@Composable
+internal fun rememberContentThumb(editor: Editor, entry: BrowseEntry): ImageBitmap? = key(editor, editor.thumbnailVersion) {
+    val thumb by produceState<ImageBitmap?>(
+        editor.cachedContentPreviewThumb(entry.documentUri, entry.name, entry.modified),
+        entry.documentUri, entry.modified,
+    ) {
+        value = editor.contentPreviewThumbnail(entry.documentUri, entry.name, entry.modified)
+    }
+    thumb
+}
+
 /** Width over height of an A4 page upright, and of the landscape frame a canvas is drawn in. */
 internal const val A4_RATIO = 100f / 141f
 internal const val CANVAS_RATIO = 141f / 100f

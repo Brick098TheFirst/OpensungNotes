@@ -4,6 +4,12 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -72,8 +78,9 @@ import com.xnotes.core.util.DocumentKind
 import com.xnotes.settings.ExplorerSortKey
 import com.xnotes.ui.BrowseEntry
 import com.xnotes.ui.Editor
-import com.xnotes.ui.rememberThumb
-import com.xnotes.ui.theme.toComposeColor
+import com.xnotes.ui.codeTint
+import com.xnotes.ui.rememberContentThumb
+import com.xnotes.ui.theme.LocalPalette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -95,7 +102,7 @@ private data class CloneNameRequest(
     val initial: String = "",
 )
 private enum class CloneHomeMode { FOLDERS, ALL_NOTES, FAVORITES }
-private enum class CloneDestination { HOME, TRASH, SETTINGS, ABOUT }
+private enum class CloneDestination { HOME, FOLDERS, TRASH, SETTINGS, ABOUT }
 
 /**
  * OpenSung Notes home surface. All file operations use the existing Editor APIs.
@@ -133,6 +140,7 @@ internal fun CloneHomeScreen(
         root,
         currentId,
         refreshKey,
+        destination,
         editor.treeVersion,
         query to homeMode,
     ) {
@@ -143,7 +151,9 @@ internal fun CloneHomeScreen(
             val pinnedEntries = editor.pinnedEntries(root)
             val pinnedUris = pinnedEntries.mapTo(HashSet()) { it.documentUri }
             val pinned = if (homeMode == CloneHomeMode.FAVORITES) pinnedEntries else emptyList()
-            val entries = when {
+            val entries = if (destination == CloneDestination.FOLDERS) {
+                editor.browseChildren(root, rootId)
+            } else when {
                 query.isNotBlank() -> editor.searchNotes(root, rootId, query).let { found ->
                     if (homeMode == CloneHomeMode.FAVORITES) found.filter { it.documentUri in pinnedUris } else found
                 }
@@ -172,6 +182,15 @@ internal fun CloneHomeScreen(
     fun showHomeMode(mode: CloneHomeMode) {
         destination = CloneDestination.HOME
         homeMode = mode
+        locations = emptyList()
+        query = ""
+        searchOpen = false
+        drawerOpen = false
+        reload()
+    }
+
+    fun showManageFolders() {
+        destination = CloneDestination.FOLDERS
         locations = emptyList()
         query = ""
         searchOpen = false
@@ -404,6 +423,27 @@ internal fun CloneHomeScreen(
                 menuEntry = menuEntry,
                 onMenuEntry = { menuEntry = it },
                 )
+                CloneDestination.FOLDERS -> CloneManageFolders(
+                    tokens = tokens,
+                    folders = data?.entries.orEmpty().filter { it.isDir },
+                    counts = data?.folderCounts.orEmpty(),
+                    onBack = { destination = CloneDestination.HOME },
+                    onOpenFolder = ::openEntry,
+                    onNewFolder = { requestName(CloneNameKind.FOLDER) },
+                    onRename = { requestName(CloneNameKind.RENAME, it) },
+                    onDelete = { deleteRequest = it },
+                    onColor = { entry, color ->
+                        scope.launch {
+                            val tree = root ?: return@launch
+                            val ok = withContext(Dispatchers.IO) {
+                                val parent = editor.browseRootDocId(tree)
+                                editor.setItemColor(tree, parent, entry.name, color)
+                            }
+                            message = context.getString(if (ok) R.string.clone_saved else R.string.clone_save_failed)
+                            reload()
+                        }
+                    },
+                )
                 CloneDestination.TRASH -> com.xnotes.ui.TrashPane(
                     editor = editor,
                     sidebarOpen = false,
@@ -422,13 +462,28 @@ internal fun CloneHomeScreen(
             }
         }
 
-        if (drawerOpen) {
+        AnimatedVisibility(
+            visible = drawerOpen,
+            enter = fadeIn(animationSpec = tween(150)),
+            exit = fadeOut(animationSpec = tween(150)),
+            modifier = Modifier.fillMaxSize().zIndex(4f),
+        ) {
+            Box(
+                Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f))
+                    .clickable(onClick = { drawerOpen = false }),
+            )
+        }
+        AnimatedVisibility(
+            visible = drawerOpen,
+            enter = slideInHorizontally(animationSpec = tween(150), initialOffsetX = { -it }),
+            exit = slideOutHorizontally(animationSpec = tween(150), targetOffsetX = { -it }),
+        ) {
             CloneHomeDrawer(
                 tokens = tokens,
-                onDismiss = { drawerOpen = false },
                 onHome = { showHomeMode(CloneHomeMode.FOLDERS) },
                 onAllNotes = { showHomeMode(CloneHomeMode.ALL_NOTES) },
                 onFavorites = { showHomeMode(CloneHomeMode.FAVORITES) },
+                onManageFolders = { showManageFolders() },
                 onTrash = { drawerOpen = false; destination = CloneDestination.TRASH },
                 onSettings = { drawerOpen = false; destination = CloneDestination.SETTINGS },
                 onAbout = { drawerOpen = false; destination = CloneDestination.ABOUT },
@@ -561,25 +616,26 @@ private fun CloneHomeBody(
     onMenuEntry: (BrowseEntry?) -> Unit,
 ) {
     val searching = searchOpen || query.isNotBlank()
-    val title = when {
+    val heading = when {
         searching -> stringResource(R.string.clone_search_results)
         homeMode == CloneHomeMode.ALL_NOTES -> stringResource(R.string.clone_all_notes)
         homeMode == CloneHomeMode.FAVORITES -> stringResource(R.string.clone_favorites)
-        locations.isEmpty() -> stringResource(R.string.clone_folders)
+        locations.isEmpty() -> stringResource(R.string.clone_all_notes)
         else -> locations.last().name
     }
     val folders = data?.entries.orEmpty().filter { it.isDir }
     val notes = data?.entries.orEmpty().filter { !it.isDir }
+    val palette = LocalPalette.current
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
         Spacer(Modifier.height(if (LocalConfiguration.current.screenHeightDp < 700) 12.dp else 28.dp))
         Text(
-            title,
+            heading,
             modifier = Modifier.fillMaxWidth(),
             color = tokens.text,
-            fontSize = if (LocalConfiguration.current.screenHeightDp < 700) 30.sp else 38.sp,
-            fontWeight = FontWeight.Normal,
-            textAlign = TextAlign.Center,
+            fontSize = if (LocalConfiguration.current.screenHeightDp < 700) 28.sp else 32.sp,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Start,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -647,7 +703,8 @@ private fun CloneHomeBody(
                         CloneFolderCard(
                             folder = folder,
                             count = data?.folderCounts?.get(folder.documentUri) ?: 0,
-                            color = tokens.folderTabs[folders.indexOf(folder) % tokens.folderTabs.size],
+                            color = folder.color?.let { codeTint(it, palette) }
+                                ?: tokens.folderTabs[folders.indexOf(folder) % tokens.folderTabs.size],
                             tokens = tokens,
                             onClick = { onOpenEntry(folder) },
                             onLongClick = { onMenuEntry(folder) },
@@ -821,7 +878,7 @@ private fun CloneNoteCard(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
-    val thumbnail = rememberThumb(editor, entry, whole = true)
+    val thumbnail = rememberContentThumb(editor, entry)
     Column(Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)) {
         Box(
             Modifier.fillMaxWidth().height(154.dp).clip(RoundedCornerShape(12.dp)).background(tokens.paper),
@@ -829,9 +886,10 @@ private fun CloneNoteCard(
         ) {
             if (thumbnail != null) {
                 androidx.compose.foundation.Image(
-                    bitmap = thumbnail!!,
+                    bitmap = thumbnail,
                     contentDescription = entry.name,
-                    contentScale = ContentScale.Crop,
+                    contentScale = ContentScale.Fit,
+                    alignment = Alignment.Center,
                     modifier = Modifier.fillMaxSize(),
                 )
             } else {
@@ -879,31 +937,50 @@ private fun CloneEntryMenu(
 @Composable
 private fun CloneHomeDrawer(
     tokens: CloneTokens,
-    onDismiss: () -> Unit,
     onHome: () -> Unit,
     onAllNotes: () -> Unit,
     onFavorites: () -> Unit,
+    onManageFolders: () -> Unit,
     onTrash: () -> Unit,
     onSettings: () -> Unit,
     onAbout: () -> Unit,
 ) {
-    Box(Modifier.fillMaxSize().zIndex(4f)) {
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)).clickable(onClick = onDismiss))
-        Surface(Modifier.width(280.dp).fillMaxHeight(), color = tokens.home) {
-            Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState())) {
-                Text(stringResource(R.string.clone_preview_app_name), color = tokens.text, fontSize = 24.sp, fontWeight = FontWeight.Medium)
-                Spacer(Modifier.height(20.dp))
-                CloneDrawerRow(CloneSymbols.DESCRIPTION, stringResource(R.string.clone_all_notes), tokens, onAllNotes)
-                CloneDrawerRow(CloneSymbols.DELETE, stringResource(R.string.clone_trash), tokens, onTrash)
-                CloneDrawerRow(CloneSymbols.FOLDER, stringResource(R.string.clone_folders), tokens, onHome)
-                CloneDrawerRow(CloneSymbols.STAR, stringResource(R.string.clone_favorites), tokens, onFavorites)
-                CloneDrawerRow(CloneSymbols.FOLDER_OPEN, stringResource(R.string.clone_manage_folders), tokens, onHome)
-                CloneDrawerRow(CloneSymbols.SETTINGS, stringResource(R.string.clone_settings), tokens, onSettings)
-                CloneDrawerRow(CloneSymbols.DESCRIPTION, stringResource(R.string.clone_about), tokens, onAbout)
-                HorizontalDivider(Modifier.padding(vertical = 16.dp), color = tokens.border)
-                Spacer(Modifier.height(16.dp))
-                Text(stringResource(R.string.clone_preview_badge), color = tokens.muted, fontSize = 11.sp)
+    Surface(
+        Modifier.width(280.dp).fillMaxHeight().zIndex(5f),
+        color = tokens.home,
+    ) {
+        Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState())) {
+            Text(stringResource(R.string.clone_preview_app_name), color = tokens.text, fontSize = 24.sp, fontWeight = FontWeight.Medium)
+            Spacer(Modifier.height(20.dp))
+            CloneDrawerRow(CloneSymbols.DESCRIPTION, stringResource(R.string.clone_all_notes), tokens, onAllNotes)
+            CloneDrawerRow(CloneSymbols.DELETE, stringResource(R.string.clone_recycle_bin), tokens, onTrash)
+            Spacer(Modifier.height(20.dp))
+            CloneDrawerRow(CloneSymbols.FOLDER, stringResource(R.string.clone_folders), tokens, onHome)
+            Surface(
+                Modifier.fillMaxWidth().height(64.dp).clickable(onClick = onManageFolders),
+                color = tokens.accent,
+                shape = RoundedCornerShape(12.dp),
+            ) {
+                Row(
+                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    CloneSymbol(CloneSymbols.FOLDER_OPEN, color = tokens.onAccent, size = 24.dp)
+                    Text(
+                        stringResource(R.string.clone_manage_folders),
+                        color = tokens.onAccent,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
             }
+            CloneDrawerRow(CloneSymbols.STAR, stringResource(R.string.clone_favorites), tokens, onFavorites)
+            CloneDrawerRow(CloneSymbols.SETTINGS, stringResource(R.string.clone_settings), tokens, onSettings)
+            CloneDrawerRow(CloneSymbols.DESCRIPTION, stringResource(R.string.clone_about), tokens, onAbout)
+            HorizontalDivider(Modifier.padding(vertical = 16.dp), color = tokens.border)
+            Spacer(Modifier.height(16.dp))
+            Text(stringResource(R.string.clone_preview_badge), color = tokens.muted, fontSize = 11.sp)
         }
     }
 }
