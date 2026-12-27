@@ -96,7 +96,7 @@ internal fun CloneManageFolders(
             LazyColumn(
                 Modifier.weight(1f).fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
-                contentPadding = PaddingValues(vertical = 8.dp, bottom = 24.dp),
+                contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp),
             ) {
                 items(folders, key = { it.documentUri }) { folder ->
                     val palette = LocalPalette.current

@@ -425,8 +425,8 @@ internal fun CloneHomeScreen(
                 )
                 CloneDestination.FOLDERS -> CloneManageFolders(
                     tokens = tokens,
-                    folders = data?.entries.orEmpty().filter { it.isDir },
-                    counts = data?.folderCounts.orEmpty(),
+                    folders = data.value?.entries.orEmpty().filter { it.isDir },
+                    counts = data.value?.folderCounts.orEmpty(),
                     onBack = { destination = CloneDestination.HOME },
                     onOpenFolder = ::openEntry,
                     onNewFolder = { requestName(CloneNameKind.FOLDER) },
