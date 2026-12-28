@@ -4,6 +4,7 @@ import com.xnotes.core.model.Rgba
 import com.xnotes.core.model.Stroke
 import com.xnotes.core.tools.Tool
 import com.xnotes.core.tools.ToolConfig
+import com.xnotes.core.text.RecognizedLatex
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -214,5 +215,17 @@ class MathSolverTest {
         assertEquals("25", solved(LatexToMath.toPlain("\\boldsymbol { 5 \\times 5 } =")))
         val defined = MathSolver.solveLine(LatexToMath.toPlain("m=7.8"))
         assertTrue(defined is MathSolver.Outcome.Defined)
+    }
+
+    @Test
+    fun textellerStyleLatexReadingsConvertToSolverInput() {
+        fun fromModel(raw: String): String = LatexToMath.toPlain(RecognizedLatex.clean(raw))
+        assertEquals("25", solved(fromModel("\\[5 \\times 5\\]") + "="))
+        assertEquals("56", solved(fromModel("\\[8 \\times 7\\]") + "="))
+        assertEquals("52", solved(fromModel("\\[+23+29\\]") + "="))
+        assertEquals("38", solved(fromModel("\\[8+6+6+6+6+6\\]") + "="))
+        assertEquals("-0.01", solved(fromModel("\\[44,48-44,49\\]") + "="))
+        assertEquals("10", solved(fromModel("\\[9+1\\]") + "="))
+        assertEquals("13", solved(fromModel("\\[1+5+7\\]") + "="))
     }
 }
