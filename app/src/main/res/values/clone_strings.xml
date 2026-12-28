@@ -87,4 +87,12 @@
     <string name="clone_original_hint" translatable="false">The classic OpenSung Notes editor remains available from this menu.</string>
     <string name="clone_untitled_note" translatable="false">Untitled note</string>
     <string name="clone_untitled_folder" translatable="false">Untitled folder</string>
+
+    <!-- Math solver (local evaluator + blue handwritten answer) -->
+    <string name="clone_maths_solver" translatable="false">Math solver</string>
+    <string name="clone_maths_hint" translatable="false">Write an equation ending with =, like 12 + 7 = or 2x + 5 = 15. The answer is added to the page in blue ink and can be moved, erased or undone like handwriting. Works offline; not Galaxy AI.</string>
+    <string name="clone_maths_equation" translatable="false">Equation</string>
+    <string name="clone_maths_solve" translatable="false">Solve</string>
+    <string name="clone_maths_solved" translatable="false">Solved: %1$s written in blue ink</string>
+    <string name="clone_maths_no_page" translatable="false">There is no page to write the answer on</string>
 </resources>
