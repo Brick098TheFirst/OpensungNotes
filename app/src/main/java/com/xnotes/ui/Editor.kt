@@ -64,6 +64,7 @@ import com.xnotes.core.model.ImageItem
 import com.xnotes.core.model.MarkupType
 import com.xnotes.core.model.Orientation
 import com.xnotes.core.model.Page
+import com.xnotes.core.model.Stroke
 import com.xnotes.core.model.PageLayers
 import com.xnotes.core.model.PageMargins
 import com.xnotes.core.model.PageShape
@@ -135,6 +136,8 @@ import com.xnotes.core.util.DocumentKind
 import com.xnotes.core.util.FileStamp
 import com.xnotes.core.util.NameTemplate
 import com.xnotes.format.DocumentCodec
+import com.xnotes.clone.onMathSolverStroke
+import com.xnotes.clone.onMathSolverStrokeInfinite
 import com.xnotes.format.FileWindow
 import com.xnotes.format.SvgColors
 import com.xnotes.format.XNoteFormatException
@@ -1048,6 +1051,23 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     var canvasOpen by mutableStateOf(false)
         private set
 
+    /** Per-note Math solver switch: Samsung Notes' "Turn on Math solver" in the More menu. */
+    var mathSolverOn by mutableStateOf(false)
+    internal var mathSolverJob: kotlinx.coroutines.Job? = null
+    internal val mathConstants = HashMap<String, Double>()
+    internal val generatedMathStrokes: MutableSet<Stroke> =
+        java.util.Collections.newSetFromMap(java.util.IdentityHashMap())
+    internal val processedMathEquals = ArrayList<List<Stroke>>()
+
+    /** Start a freshly opened/switched note with its stored Math solver setting and clean session. */
+    internal fun syncMathSolverState(on: Boolean) {
+        mathSolverOn = on
+        mathSolverJob?.cancel()
+        mathConstants.clear()
+        generatedMathStrokes.clear()
+        processedMathEquals.clear()
+    }
+
     internal var infiniteOrNull: InfiniteEditor? = null
 
     /** The infinite canvas's orchestrator, built on first use. It hangs off this editor rather
@@ -1060,6 +1080,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
             // Both editors write inserted images into the same purged-on-launch temp dir.
             it.imageDir = imageDir
             it.onMessage = { m, action -> say(m, action) }
+            it.onStrokeCommitted = { stroke -> onMathSolverStrokeInfinite(stroke) }
             it.onSaveSticker = { items, dpi, thumb -> saveSticker(items, dpi, thumb) }
             it.boxDefaults = { boxDefaults }
             for (t in ToolDefaults.persistedTools) it.setToolConfig(t, settings.configFor(t))
@@ -1164,6 +1185,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         shownUri = uri
         val canvas = infinite
         canvas.replaceDocument(doc)
+        syncMathSolverState(doc.mathSolver)
         canvas.applyPalette(palette)
         applyInputPrefs(canvas, settings.prefs)
         canvas.applyZoomRange(settings.prefs.canvasMinZoomPercent, settings.prefs.canvasMaxZoomPercent)
@@ -1345,6 +1367,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         onContextMenu = { vp, content, locked -> contextMenu = ContextMenuTarget(vp.x, vp.y, content, locked) },
         onAddPageAtEnd = { if (!readOnly) addPageAtEnd() },
         onHaptic = { runCatching { view.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS) } },
+        onStrokeCommitted = { pi, stroke -> onMathSolverStroke(pi, stroke) },
     )
 
     /**
@@ -8976,6 +8999,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         clearPageSelection()
         parkNote()
         state.document = doc
+        syncMathSolverState(doc.mathSolver)
         parkedNote = null
         shownUri = doc.path
         rebuildPdfSource()
@@ -12474,6 +12498,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         flushAutosave()
         autosaveUri = null
         state.document = blankDocument().also { stampNewNoteDefaults(it) }
+        syncMathSolverState(false)
         shownUri = null
         rebuildPdfSource() // close the outgoing note's PDF source (a blank note has none)
         adoptOpenPdf(state.document) // and reclaim its temp PDF file now it's released
@@ -12591,6 +12616,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
      *  [noteOpen] so the editor is removed from the stack. The document stays as an inert buffer. */
     fun goHome() {
         if (!noteOpen) return
+        mathSolverJob?.cancel()
         setAutoScroll(false)
         // Closing the note places a recording still going, before the note is saved.
         AudioRecording.stopFor(this)

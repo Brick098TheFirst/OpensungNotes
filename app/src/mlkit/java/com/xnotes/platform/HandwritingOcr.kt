@@ -9,6 +9,8 @@ import com.google.mlkit.vision.digitalink.recognition.DigitalInkRecognitionModel
 import com.google.mlkit.vision.digitalink.recognition.DigitalInkRecognizer
 import com.google.mlkit.vision.digitalink.recognition.DigitalInkRecognizerOptions
 import com.google.mlkit.vision.digitalink.recognition.Ink
+import com.google.mlkit.vision.digitalink.recognition.RecognitionContext
+import com.google.mlkit.vision.digitalink.recognition.WritingArea
 import com.xnotes.core.model.Stroke
 
 /** Handwriting to text with ML Kit Digital Ink Recognition. Runs on device once the language model
@@ -64,6 +66,25 @@ object HandwritingOcr {
         ensureModelDownloaded(tag)
         val result = Tasks.await(recognizerFor(tag).recognize(ink))
         return result.candidates.firstOrNull()?.text.orEmpty()
+    }
+
+    /**
+     * Candidate texts for one symbol (already normalised by the caller), with a writing
+     * area hint. Used by the Math solver's per-symbol reader; the caller has checked the
+     * model is downloaded so this never triggers a network fetch. Blocks: run off the
+     * main thread.
+     */
+    fun recognizeCandidates(strokes: List<Stroke>, tag: String, areaW: Float, areaH: Float): List<String> {
+        val ink = buildInk(strokes) ?: return emptyList()
+        val context = if (areaW > 0f && areaH > 0f) {
+            RecognitionContext.builder().setWritingArea(WritingArea(areaW, areaH)).build()
+        } else null
+        val result = if (context != null) {
+            Tasks.await(recognizerFor(tag).recognize(ink, context))
+        } else {
+            Tasks.await(recognizerFor(tag).recognize(ink))
+        }
+        return result.candidates.mapNotNull { it.text?.takeIf(String::isNotBlank) }
     }
 
     /** Build an [Ink] from stroke samples. Timestamps are omitted: stored ink has no reliable

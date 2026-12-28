@@ -57,6 +57,8 @@ class InfiniteDocument(
     var lastView: Waypoint? = null,
     /** When the canvas was created (epoch ms), or null for files written before this was recorded. */
     var created: Long? = null,
+    /** Samsung Notes-style per-note Math solver switch ("Turn on Math solver"). */
+    var mathSolver: Boolean = false,
 ) {
 
     /** Something that must be patched when the item list changes: the GL geometry store. */

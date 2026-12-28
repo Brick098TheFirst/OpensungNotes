@@ -54,6 +54,8 @@ class Document(
     var newPageSize: PageSizeChoice? = null,
     /** Pages added from now on take the style of the page before them instead of the note's. */
     var newPageCopiesStyle: Boolean = false,
+    /** Samsung Notes-style per-note Math solver switch ("Turn on Math solver"). */
+    var mathSolver: Boolean = false,
 ) {
     /** Transient: set by the codec when legacy ink was compacted at load (debug overlay readout). */
     var compactedOnLoad = false

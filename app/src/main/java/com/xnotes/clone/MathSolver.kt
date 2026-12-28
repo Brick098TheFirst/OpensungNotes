@@ -1,5 +1,6 @@
 package com.xnotes.clone
 
+import java.math.BigDecimal
 import java.math.MathContext
 import java.math.RoundingMode
 import kotlin.math.abs
@@ -21,91 +22,103 @@ import kotlin.math.tan
 /**
  * Offline Math solver for Opensung Notes.
  *
- * Samsung Notes' Math solver reads an equation that ends with an equals sign and answers
- * it with blue ink that stays editable. On Samsung devices that is a Galaxy AI feature;
- * Opensung Notes stays vendor-free, so this is a local evaluator with the same input
- * contract:
+ * Samsung Notes' Math solver (enabled per note from the three-dot menu) reads an equation
+ * written with the S Pen and ending with `=`, and writes the result into the page as blue
+ * handwriting. The official feature notes it depends on handwriting recognition, supports
+ * arithmetic (`+ - × ÷ %`), powers and roots, parentheses, logarithms and trigonometry
+ * (`log`, `ln`, `sin`, `cos`, ...), and user-defined constants as well as π and e.
+ * A captured Samsung example uses `4 + 4 =` → 8, `m = 7.8`, `4 · m =` → 31.2,
+ * `log(75) =` → 1.875 and `log₁₀ 5 =` → 0.699.
  *
- *  - arithmetic: `12 + 7 =`, `2^10 =`, `(3/4) * 8 =`, `17% =`, `√49 =`, `sin(90°) =`
- *  - linear equations: `2x + 5 = 15` (answers `x = 5`)
- *  - explicit right-hand sides are checked, so a wrong `2 + 3 = 6` is rejected
+ * Opensung Notes is vendor-free, so this is a local evaluator with the same contract:
+ *  - trailing `=`: evaluate the expression and return the formatted answer
+ *  - `name = expression`: remember the constant for later expressions in the note
+ *  - results are rounded to at most 3 decimal places and trailing zeros are trimmed
+ *    (1.875061 -> 1.875, 31.200 -> 31.2, 8.000 -> 8)
  *
- * Invalid input is rejected with a reason rather than guessed. The answer is then drawn
- * by [MathHandwriting] as ordinary pen strokes in blue.
+ * Unparseable input is rejected rather than guessed.
  */
 object MathSolver {
-    data class Result(
-        val answer: String,
-        val answerText: String,
-        val fullText: String,
-    )
-
     sealed class Outcome {
-        data class Solved(val result: Result) : Outcome()
+        /** [answer] is the text written after the user's `=`, e.g. "25" or "31.2". */
+        data class Solved(val answer: String) : Outcome()
+        /** A constant definition such as `m = 7.8`; nothing is written next to the line. */
+        data class Defined(val name: String, val value: Double) : Outcome()
         data class Failed(val reason: String) : Outcome()
     }
 
-    private const val ANSWER_BLUE = "blue"
     private const val EPS = 1e-12
+    private val IDENTIFIER = Regex("^[A-Za-z]+$")
+    private val RESERVED = setOf("pi", "e", "sin", "cos", "tan", "asin", "acos", "atan", "ln", "log", "log10", "sqrt", "abs", "exp", "floor", "ceil", "round", "fact")
+    private val FUNCTIONS = setOf("sin", "cos", "tan", "asin", "acos", "atan", "ln", "log", "log10", "sqrt", "abs", "exp", "floor", "ceil", "round", "fact")
 
-    /** The blue used for the generated result, matching the familiar Samsung answer ink. */
-    const val ANSWER_COLOUR_R = 38
-    const val ANSWER_COLOUR_G = 132
-    const val ANSWER_COLOUR_B = 255
-
-    fun solve(input: String): Outcome {
-        val raw = input.trim()
-        if (raw.isEmpty()) return Outcome.Failed("Write an equation that ends with =")
+    /**
+     * Solve one recognised line. [constants] holds definitions remembered in the note
+     * (`m = 7.8`).
+     */
+    fun solveLine(raw: String, constants: Map<String, Double> = emptyMap()): Outcome {
         val cleaned = clean(raw)
-        val equals = cleaned.lastIndexOf('=')
-        if (equals < 0) return Outcome.Failed("End the equation with =")
-        if (cleaned.indexOf('=') != equals) return Outcome.Failed("Only one = is supported")
-        val lhs = cleaned.substring(0, equals).trim()
-        val rhs = if (equals == cleaned.lastIndex) "" else cleaned.substring(equals + 1).trim()
-        if (lhs.isEmpty()) return Outcome.Failed("Write something before =")
-
-        val variable = firstVariable(lhs + rhs)
-        if (variable != null) return solveLinear(lhs, rhs, variable)
-
-        val leftValue = try {
-            Calculator(lhs).parse()
-        } catch (t: Throwable) {
-            null
-        } ?: return Outcome.Failed("Could not read the equation")
-        if (rhs.isNotEmpty()) {
-            val rightValue = try {
-                Calculator(rhs).parse()
-            } catch (t: Throwable) {
-                null
-            } ?: return Outcome.Failed("Could not read the equation")
-            if (!nearlyEqual(leftValue, rightValue)) {
-                return Outcome.Failed("Check the right side: $lhs = ${format(leftValue)}")
-            }
+        if (cleaned.isEmpty()) return Outcome.Failed("Empty equation")
+        val eq = cleaned.indexOf('=')
+        if (eq < 0) return Outcome.Failed("No equals sign")
+        if (cleaned.indexOf('=', eq + 1) >= 0) return Outcome.Failed("Only one = is supported")
+        val lhs = cleaned.substring(0, eq)
+        val rhs = cleaned.substring(eq + 1)
+        if (lhs.isEmpty()) return Outcome.Failed("Nothing before =")
+        if (rhs.isEmpty()) {
+            // Unfinished expression ending with '=': evaluate the left-hand side.
+            val value = evaluate(lhs, constants) ?: return Outcome.Failed("Could not solve $lhs")
+            return Outcome.Solved(format(value))
         }
-        val answer = format(leftValue)
-        return Outcome.Solved(
-            Result(
-                answer = answer,
-                answerText = "= $answer",
-                fullText = "$lhs = $answer",
-            ),
-        )
+        // A complete line with both sides: a definition (`m = 7.8`) if the left is a name.
+        val rhsValue = evaluate(rhs, constants) ?: return Outcome.Failed("Could not solve $rhs")
+        if (IDENTIFIER.matches(lhs) && lhs !in RESERVED) {
+            return Outcome.Defined(lhs, rhsValue)
+        }
+        return Outcome.Failed("Only expressions ending with = or name = value are supported")
     }
 
-    /** Convert recogniser/IME symbols to ASCII operators the parser understands. */
+    /** Evaluate an expression with the built-in constants, functions and [constants]. */
+    fun evaluate(raw: String, constants: Map<String, Double> = emptyMap()): Double? {
+        val cleaned = clean(raw)
+        if (cleaned.isEmpty() || cleaned.contains('=')) return null
+        return try {
+            Parser(cleaned, constants).parseAll()
+        } catch (t: Throwable) {
+            null
+        }
+    }
+
+    /**
+     * Normalise common recogniser/Unicode shorthands into the ASCII form the parser reads.
+     * Also resolves the common ambiguity where an `x` between numbers means multiplication
+     * (`5x5` -> `5*5`, `(√830 x 4)` -> `(√830*4)`) while `2x+6` keeps `x` as a variable.
+     */
     fun clean(text: String): String {
         var s = text
             .replace('×', '*')
+            .replace('✕', '*')
             .replace('·', '*')
+            .replace('⋅', '*')
+            .replace('∙', '*')
             .replace('÷', '/')
+            .replace('∕', '/')
+            .replace('⁄', '/')
             .replace('−', '-')
             .replace('–', '-')
             .replace('—', '-')
-            .replace('（', '(')
-            .replace('）', ')')
+            .replace('‐', '-')
+            .replace('‑', '-')
             .replace('＋', '+')
             .replace('－', '-')
             .replace('＝', '=')
+            .replace('（', '(')
+            .replace('）', ')')
+            .replace('［', '(')
+            .replace('］', ')')
+            .replace('＊', '*')
+            .replace('／', '/')
+            .replace('。', '.')
             .replace('，', ',')
             .replace("⁰", "^0")
             .replace("¹", "^1")
@@ -117,197 +130,84 @@ object MathSolver {
             .replace("⁷", "^7")
             .replace("⁸", "^8")
             .replace("⁹", "^9")
-            .replace("π", "p")
-            .replace("sqrt", "√")
+            .replace("π", "pi")
             .replace(Regex("""\s+"""), "")
+        // Comma as a decimal mark between digits (common in handwritten notes).
+        s = s.replace(Regex("""(?<=\d),(?=\d)"""), ".")
+        // `log_10` -> `log10`, `log_{10}` -> `log10`.
+        s = s.replace(Regex("""log_?\{?10\}?"""), "log10")
+        // Scientific shorthand: 1.4x10^3 -> 1.4*10^3.
         s = s.replace(Regex("""(?<=\d)[xX]10\^"""), "*10^")
+        // `x` between numeric/parenthesised operands is a multiplication sign:
+        // 5x5 -> 5*5, (2)x3 -> (2)*3, 2x(3+4) -> 2*(3+4). An `x` next to an operator
+        // or at the end stays the algebra variable (`2x + 6`).
+        s = s.replace(Regex("""(?<=[\d)])[xX](?=[\d(√]|pi)"""), "*")
+        s = s.replace(Regex("""(?<=[\d)])[xX](?=[a-zA-Z](?![a-zA-Z]))"""), "*")
+        // Factorial suffix: 5! -> fact(5).
         s = s.replace(Regex("""(\d+(?:\.\d+)?)!"""), "fact($1)")
         return s
     }
 
-    private fun firstVariable(s: String): Char? {
-        // `sin(180°)`, `sqrt(...)`, `fact(...)` are function names, not variables.
-        var masked = s
-        for (name in FUNCTIONS) masked = masked.replace(name, "")
-        for (ch in masked) {
-            if (ch in 'a'..'z' && ch != 'e') return ch
+    /** Format to at most three decimal places, trimming trailing zeros. */
+    fun format(value: Double): String {
+        if (!value.isFinite()) return "undefined"
+        val av = abs(value)
+        if (av >= 1e12 || (av > 0.0 && av < 5e-4)) {
+            return BigDecimal(value).round(MathContext(6, RoundingMode.HALF_UP))
+                .stripTrailingZeros().toString().replace('E', 'e')
         }
-        return null
+        val rounded = BigDecimal(value).setScale(3, RoundingMode.HALF_UP)
+        if (rounded.compareTo(BigDecimal.ZERO) == 0) return "0"
+        return rounded.stripTrailingZeros().toPlainString()
     }
 
-    private fun solveLinear(lhs: String, rhs: String, variable: Char): Outcome {
-        val left = try {
-            linearForm(lhs, variable)
-        } catch (t: Throwable) {
-            null
-        } ?: return Outcome.Failed("Only linear equations like 2x + 5 = 15 are supported")
-        val right = try {
-            linearForm(rhs, variable)
-        } catch (t: Throwable) {
-            null
-        } ?: return Outcome.Failed("Only linear equations like 2x + 5 = 15 are supported")
-        val a = left.first - right.first
-        val b = right.second - left.second
-        if (abs(a) < EPS) {
-            return Outcome.Failed(if (abs(b) < EPS) "Every value works (identity)" else "No solution")
-        }
-        val answer = format(b / a)
-        val text = "$variable = $answer"
-        return Outcome.Solved(Result(answer = answer, answerText = text, fullText = text))
-    }
+    // ---- expression parser -----------------------------------------------------
 
-    private fun linearForm(expr: String, variable: Char): Pair<Double, Double>? {
-        if (expr.isBlank()) return null
-        val result = LinearParser(expr.trim(), variable).parseAll() ?: return null
-        if (!result.first.isFinite() || !result.second.isFinite()) return null
-        return result
-    }
-
-    private class LinearParser(val s: String, val v: Char) {
+    private class Parser(val s: String, val constants: Map<String, Double>) {
         var i = 0
 
-        fun parseAll(): Pair<Double, Double>? {
-            val result = parseExpression() ?: return null
-            return if (i == s.length) result else null
-        }
-
-        private fun parseExpression(): Pair<Double, Double>? {
-            var result = parseTerm() ?: return null
-            while (i < s.length) {
-                val ch = s[i]
-                if (ch != '+' && ch != '-') break
-                i++
-                val term = parseTerm() ?: return null
-                result = if (ch == '+') {
-                    result.first + term.first to result.second + term.second
-                } else {
-                    result.first - term.first to result.second - term.second
-                }
-            }
-            return result
-        }
-
-        private fun parseTerm(): Pair<Double, Double>? {
-            var result = parseFactor() ?: return null
-            while (i < s.length) {
-                val ch = s[i]
-                when {
-                    ch == '*' || ch == '/' -> {
-                        i++
-                        val right = parseFactor() ?: return null
-                        result = if (ch == '*') multiply(result, right) ?: return null
-                        else divide(result, right) ?: return null
-                    }
-                    ch == v || ch == '(' || ch == '.' || ch.isDigit() -> {
-                        val right = parseFactor() ?: return null
-                        result = multiply(result, right) ?: return null
-                    }
-                    else -> break
-                }
-            }
-            return result
-        }
-
-        private fun multiply(a: Pair<Double, Double>, b: Pair<Double, Double>): Pair<Double, Double>? {
-            val aHasVar = abs(a.first) > EPS
-            val bHasVar = abs(b.first) > EPS
-            if (aHasVar && bHasVar) return null
-            return (a.first * b.second + a.second * b.first) to (a.second * b.second)
-        }
-
-        private fun divide(a: Pair<Double, Double>, b: Pair<Double, Double>): Pair<Double, Double>? {
-            if (abs(b.first) > EPS || abs(b.second) < EPS) return null
-            return (a.first / b.second) to (a.second / b.second)
-        }
-
-        private fun parseFactor(): Pair<Double, Double>? {
-            var sign = 1.0
-            while (i < s.length && (s[i] == '+' || s[i] == '-')) {
-                if (s[i] == '-') sign = -sign
-                i++
-            }
-            if (i >= s.length) return null
-            val ch = s[i]
-            val base: Pair<Double, Double> = when {
-                ch == '(' -> {
-                    i++
-                    val inner = parseExpression() ?: return null
-                    if (i >= s.length || s[i] != ')') return null
-                    i++
-                    inner
-                }
-                ch == v -> {
-                    i++
-                    if (!linearSuffix()) return null
-                    1.0 to 0.0
-                }
-                ch.isDigit() || ch == '.' -> {
-                    val start = i
-                    while (i < s.length && (s[i].isDigit() || s[i] == '.')) i++
-                    val num = s.substring(start, i).toDoubleOrNull() ?: return null
-                    if (i < s.length && s[i] == v) {
-                        i++
-                        if (!linearSuffix()) return null
-                        num to 0.0
-                    } else {
-                        0.0 to num
-                    }
-                }
-                else -> return null
-            }
-            return sign * base.first to sign * base.second
-        }
-
-        private fun linearSuffix(): Boolean = !(i < s.length && s[i] == '^')
-    }
-
-    private class Calculator(val source: String) {
-        private val s = source
-        private var i = 0
-
-        fun parse(): Double? {
-            val value = expression() ?: return null
-            if (i != s.length || value.isNaN() || value.isInfinite()) return null
-            return value
+        fun parseAll(): Double? {
+            val v = expression() ?: return null
+            if (i != s.length || v.isNaN() || v.isInfinite()) return null
+            return v
         }
 
         private fun expression(): Double? {
-            var result = term()
-            if (result == null) return null
+            var v = term() ?: return null
             while (i < s.length) {
-                when (s[i]) {
-                    '+' -> { i++; result = result!! + (term() ?: return null) }
-                    '-' -> { i++; result = result!! - (term() ?: return null) }
-                    else -> return result
-                }
+                val c = s[i]
+                if (c == '+' || c == '-') {
+                    i++
+                    val rhs = term() ?: return null
+                    v = if (c == '+') v + rhs else v - rhs
+                } else break
             }
-            return result
+            return v
         }
 
         private fun term(): Double? {
-            var result = unary()
-            if (result == null) return null
+            var v = unary() ?: return null
             while (i < s.length) {
-                when (s[i]) {
-                    '*' -> { i++; result = result!! * (unary() ?: return null) }
-                    '/' -> {
+                val c = s[i]
+                when {
+                    c == '*' -> {
+                        i++
+                        v *= unary() ?: return null
+                    }
+                    c == '/' -> {
                         i++
                         val d = unary() ?: return null
                         if (abs(d) < EPS) return null
-                        result = result!! / d
+                        v /= d
                     }
-                    '%' -> {
-                        i++
-                        result = result!! / 100.0
+                    startsPrimary(i) -> {
+                        // Implicit multiplication: 2(3+4), 2pi, 2√9, (1+2)(3+4).
+                        v *= unary() ?: return null
                     }
-                    '(', '√' -> {
-                        val next = unary() ?: return null
-                        result = result!! * next
-                    }
-                    else -> return result
+                    else -> return v
                 }
             }
-            return result
+            return v
         }
 
         private fun unary(): Double? {
@@ -318,7 +218,7 @@ object MathSolver {
         }
 
         private fun power(): Double? {
-            var base = atom() ?: return null
+            var base = postfix() ?: return null
             if (i < s.length && s[i] == '^') {
                 i++
                 val exponent = unary() ?: return null
@@ -327,115 +227,141 @@ object MathSolver {
             return base
         }
 
-        private fun atom(): Double? {
+        private fun postfix(): Double? {
+            var v = primary() ?: return null
+            while (i < s.length) {
+                when (s[i]) {
+                    '%' -> { i++; v /= 100.0 }
+                    '!' -> { i++; v = factorial(v) ?: return null }
+                    else -> break
+                }
+            }
+            return v
+        }
+
+        private fun primary(): Double? {
             if (i >= s.length) return null
-            val ch = s[i]
-            if (ch == '(') {
+            val c = s[i]
+            if (c == '(') {
                 i++
-                val value = expression() ?: return null
+                val v = expression() ?: return null
                 if (i >= s.length || s[i] != ')') return null
                 i++
-                return value
+                return v
             }
-            if (ch == '√') {
+            if (c == '√') {
                 i++
                 val arg = unary() ?: return null
-                return if (arg < -EPS) null else sqrt(arg.coerceAtLeast(0.0))
+                if (arg < -EPS) return null
+                return sqrt(arg.coerceAtLeast(0.0))
             }
-            if (ch == 'p') {
-                if (i + 1 < s.length && s[i + 1] == 'i') { i += 2; return Math.PI }
-                return null
+            if (c.isDigit() || c == '.') return number()
+            if (c.isLetter()) return identifier()
+            return null
+        }
+
+        private fun number(): Double? {
+            val start = i
+            var dots = 0
+            while (i < s.length && (s[i].isDigit() || s[i] == '.')) {
+                if (s[i] == '.') dots++
+                if (dots > 1) return null
+                i++
             }
-            if (ch in 'a'..'z') {
-                for (name in FUNCTIONS) {
-                    if (s.startsWith(name, i)) {
-                        i += name.length
-                        if (i >= s.length || s[i] != '(') return null
-                        i++
-                        var arg = expression() ?: return null
-                        var degrees = false
-                        if (i < s.length && s[i] == '°') {
-                            i++
-                            degrees = true
-                        }
-                        if (i >= s.length || s[i] != ')') return null
-                        i++
-                        if (degrees) arg = Math.toRadians(arg)
-                        return applyFunction(name, arg)
+            // Scientific notation: 1.4e3, 2e-3 (only when e is followed by a digit/sign).
+            if (i < s.length && (s[i] == 'e' || s[i] == 'E')) {
+                val save = i
+                i++
+                if (i < s.length && (s[i] == '+' || s[i] == '-')) i++
+                val expStart = i
+                while (i < s.length && s[i].isDigit()) i++
+                if (expStart == i) i = save
+            }
+            val value = s.substring(start, i).toDoubleOrNull() ?: return null
+            if (i < s.length && s[i] == '°') {
+                i++
+                return Math.toRadians(value)
+            }
+            return value
+        }
+
+        private fun identifier(): Double? {
+            val start = i
+            while (i < s.length && s[i].isLetter()) i++
+            var name = s.substring(start, i)
+            // `log10` is a function name, not `log` followed by `10`. Spaces are gone,
+            // so `log10 5` arrives as `log105`: keep the base 10 and give the remaining
+            // digits back to the argument parser.
+            if (name == "log") {
+                val digitsStart = i
+                while (i < s.length && s[i].isDigit()) i++
+                if (i > digitsStart) {
+                    val digits = s.substring(digitsStart, i)
+                    if (digits == "10") {
+                        name = "log10"
+                    } else if (digits.startsWith("10") && digits.length > 2) {
+                        name = "log10"
+                        i -= digits.length - 2
+                    } else {
+                        i = digitsStart // `log5` / `log75` -> log(5) / log(75)
                     }
                 }
-                return null
             }
-            if (ch.isDigit() || ch == '.') {
-                val start = i
-                var dots = 0
-                while (i < s.length && (s[i].isDigit() || s[i] == '.')) {
-                    if (s[i] == '.') dots++
-                    if (dots > 1) return null
+            if (name in FUNCTIONS) {
+                val arg: Double
+                if (i < s.length && s[i] == '(') {
                     i++
-                }
-                if (i < s.length && s[i] == 'e') {
-                    val save = i
+                    arg = expression() ?: return null
+                    if (i >= s.length || s[i] != ')') return null
                     i++
-                    if (i < s.length && (s[i] == '+' || s[i] == '-')) i++
-                    val expStart = i
-                    while (i < s.length && s[i].isDigit()) i++
-                    if (expStart == i) i = save
+                } else {
+                    // `sin 45°`, `ln 2`, `log10 5`: take the next unary operand.
+                    arg = unary() ?: return null
                 }
-                val value = s.substring(start, i).toDoubleOrNull() ?: return null
-                if (i < s.length && s[i] == '°') {
-                    i++
-                    return Math.toRadians(value)
-                }
-                return value
+                return applyFunction(name, arg)
             }
-            return null
+            return when (name) {
+                "pi" -> Math.PI
+                "e" -> Math.E
+                else -> constants[name]
+            }
         }
 
         private fun applyFunction(name: String, arg: Double): Double? = when (name) {
             "sin" -> sin(arg)
             "cos" -> cos(arg)
             "tan" -> tan(arg)
-            "ln" -> if (arg <= 0) null else ln(arg)
-            "log" -> if (arg <= 0) null else log10(arg)
-            "abs" -> abs(arg)
-            "exp" -> exp(arg)
             "asin" -> if (arg < -1 || arg > 1) null else asin(arg)
             "acos" -> if (arg < -1 || arg > 1) null else acos(arg)
             "atan" -> atan(arg)
+            "ln" -> if (arg <= 0) null else ln(arg)
+            "log" -> if (arg <= 0) null else log10(arg)
+            "log10" -> if (arg <= 0) null else log10(arg)
+            "sqrt" -> if (arg < -EPS) null else sqrt(arg.coerceAtLeast(0.0))
+            "abs" -> abs(arg)
+            "exp" -> exp(arg)
             "floor" -> floor(arg)
             "ceil" -> ceil(arg)
             "round" -> round(arg)
             "fact" -> factorial(arg)
             else -> null
         }
-    }
 
-    private val FUNCTIONS = listOf(
-        "sin", "cos", "tan", "ln", "log", "abs", "exp", "asin", "acos", "atan",
-        "floor", "ceil", "round", "fact",
-    )
-
-    private fun factorial(x: Double): Double? {
-        if (x < 0 || x > 170 || x % 1.0 != 0.0) return null
-        var result = 1.0
-        var n = 2
-        while (n <= x.toInt()) {
-            result *= n
-            n++
+        private fun startsPrimary(at: Int): Boolean {
+            if (at >= s.length) return false
+            val c = s[at]
+            return c.isDigit() || c == '.' || c == '(' || c == '√' || c.isLetter()
         }
-        return result
-    }
 
-    private fun nearlyEqual(a: Double, b: Double): Boolean =
-        abs(a - b) <= 1e-9 * maxOf(1.0, abs(a), abs(b))
-
-    fun format(value: Double): String {
-        if (!value.isFinite()) return "undefined"
-        if (abs(value - round(value)) < 1e-10 && abs(value) < 1e15) {
-            return round(value).toLong().toString()
+        private fun factorial(x: Double): Double? {
+            if (x < 0 || x > 170 || x % 1.0 != 0.0) return null
+            var result = 1.0
+            var n = 2
+            while (n <= x.toInt()) {
+                result *= n
+                n++
+            }
+            return result
         }
-        val rounded = value.toBigDecimal().round(MathContext(8, RoundingMode.HALF_UP))
-        return rounded.stripTrailingZeros().toPlainString()
     }
 }

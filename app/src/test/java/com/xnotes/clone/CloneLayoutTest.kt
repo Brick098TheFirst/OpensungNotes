@@ -2,7 +2,7 @@ package com.xnotes.clone
 
 import com.xnotes.settings.ExplorerSortKey
 import org.junit.Test
-import kotlin.test.assertEquals
+import org.junit.Assert.assertEquals
 
 class CloneLayoutTest {
     @Test

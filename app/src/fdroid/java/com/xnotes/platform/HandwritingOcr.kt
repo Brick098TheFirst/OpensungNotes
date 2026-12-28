@@ -10,4 +10,7 @@ object HandwritingOcr {
     fun deleteModel(tag: String): Unit = throw UnsupportedOperationException()
     fun ensureModelDownloaded(tag: String): Unit = throw UnsupportedOperationException()
     fun recognize(strokes: List<Stroke>, tag: String): String = throw UnsupportedOperationException()
+
+    /** F-Droid has no ML Kit, so Math solver uses its built-in template reader only. */
+    fun recognizeCandidates(strokes: List<Stroke>, tag: String, areaW: Float, areaH: Float): List<String> = emptyList()
 }

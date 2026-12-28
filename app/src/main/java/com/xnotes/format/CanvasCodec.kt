@@ -144,6 +144,7 @@ class CanvasCodec(private val imageCodec: ImageCodec, private val textMeasurer: 
         j.name("writer").value(WRITER)
         doc.created?.let { j.name("created").value(java.time.Instant.ofEpochMilli(it).toString()) }
         j.name("dpi").value(doc.dpi)
+        if (doc.mathSolver) j.name("math_solver").value(true)
         writeBackground(j, doc.background)
         // The last view and the waypoints are written only when there is something to say.
         doc.lastView?.let {
@@ -608,6 +609,7 @@ class CanvasCodec(private val imageCodec: ImageCodec, private val textMeasurer: 
 
         val doc = InfiniteDocument(dpi = m.dpi)
         doc.created = m.created
+        doc.mathSolver = m.mathSolver
         doc.background = m.background
         doc.lastView = m.view
         doc.waypoints.addAll(m.waypoints)
@@ -681,6 +683,7 @@ class CanvasCodec(private val imageCodec: ImageCodec, private val textMeasurer: 
         var writer = 0
         var created: Long? = null
         var dpi = PageSize.DEFAULT_DPI
+        var mathSolver = false
         var background = CanvasBackground()
         var view: Waypoint? = null
         val waypoints = ArrayList<Waypoint>()
@@ -732,6 +735,7 @@ class CanvasCodec(private val imageCodec: ImageCodec, private val textMeasurer: 
                 "writer" -> m.writer = intOr(p, 0)
                 "created" -> m.created = stringOrNull(p)?.let { runCatching { java.time.Instant.parse(it).toEpochMilli() }.getOrNull() }
                 "dpi" -> m.dpi = intOr(p, PageSize.DEFAULT_DPI)
+                "math_solver" -> m.mathSolver = boolOr(p, false)
                 "background" -> m.background = parseBackground(p)
                 "view" -> m.view = parseWaypoint(p, named = false)
                 "waypoints" -> parseWaypoints(p, m.waypoints)
