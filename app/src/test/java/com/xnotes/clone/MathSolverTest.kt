@@ -1,69 +1,197 @@
 package com.xnotes.clone
 
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertTrue
+import com.xnotes.core.model.Rgba
+import com.xnotes.core.model.Stroke
+import com.xnotes.core.tools.Tool
+import com.xnotes.core.tools.ToolConfig
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
 
-/** Host-side tests for the local Math solver and its blue handwritten output. */
+/**
+ * Host-side tests for the Samsung-style Math solver: the offline evaluator, the
+ * stroke-to-symbol reader (geometry + template recogniser, no ML Kit needed), and the
+ * blue answer ink placed after the user's equals sign.
+ */
 class MathSolverTest {
-    private fun answer(input: String): String {
-        val outcome = MathSolver.solve(input)
+    private fun solved(input: String, constants: Map<String, Double> = emptyMap()): String {
+        val outcome = MathSolver.solveLine(input, constants)
         assertTrue("expected solved: $input -> $outcome", outcome is MathSolver.Outcome.Solved)
-        return (outcome as MathSolver.Outcome.Solved).result.answer
+        return (outcome as MathSolver.Outcome.Solved).answer
     }
 
-    private fun fails(input: String) {
-        assertTrue("expected failure: $input", MathSolver.solve(input) is MathSolver.Outcome.Failed)
-    }
-
-    @Test
-    fun arithmetic() {
-        assertEquals("19", answer("12 + 7 ="))
-        assertEquals("9", answer("3^2 ="))
-        assertEquals("10", answer("2(3 + 2) ="))
-        assertEquals("0.17", answer("17% ="))
-        assertEquals("7", answer("√49 ="))
-        assertEquals("0", answer("sin(180°) ="))
-        assertEquals("24", answer("4! ="))
-        assertEquals("1400", answer("1.4x10^3 ="))
+    private fun fails(input: String, constants: Map<String, Double> = emptyMap()) {
+        assertTrue(
+            "expected failure: $input",
+            MathSolver.solveLine(input, constants) is MathSolver.Outcome.Failed,
+        )
     }
 
     @Test
-    fun unicodeOperators() {
-        assertEquals("19", answer("12 × 7 − 65 ="))
-        assertEquals("2", answer("8 ÷ 4 ="))
-        assertEquals("9", answer("3² ="))
-        assertEquals("12", answer("4 + 8 = 12"))
+    fun arithmeticMatchesSamsungExamples() {
+        assertEquals("25", solved("5×5="))
+        assertEquals("25", solved("5x5="))
+        assertEquals("8", solved("4 + 4 ="))
+        assertEquals("31.2", solved("4 · m =", mapOf("m" to 7.8)))
+        assertEquals("1.875", solved("log(75) ="))
+        assertEquals("0.699", solved("log10 5 ="))
+        assertEquals("9.603", solved("(√830 x 4) ÷ 12 =")) // matches the Samsung example 9.603
+        assertEquals("0.707", solved("cos(45°) ="))
+        assertEquals("1024", solved("2^10 ="))
+        assertEquals("0.17", solved("17% ="))
+        assertEquals("33.333", solved("100/3 ="))
+        assertEquals("1400", solved("1.4x10^3 ="))
+        assertEquals("24", solved("4! ="))
+        assertEquals("2.5", solved("10/4 ="))
     }
 
     @Test
-    fun linearEquations() {
-        assertEquals("5", answer("2x + 5 = 15"))
-        assertEquals("4", answer("3x = 12"))
-        assertEquals("-2", answer("x + 5 = 3"))
-        assertEquals("3", answer("2(x + 1) = 8"))
-        assertEquals("5", answer("(x + 1) / 2 = 3"))
+    fun definitionsBecomeConstants() {
+        val defined = MathSolver.solveLine("m = 7.8")
+        assertTrue(defined is MathSolver.Outcome.Defined)
+        assertEquals("m", (defined as MathSolver.Outcome.Defined).name)
+        assertEquals(7.8, defined.value, 1e-9)
+        assertEquals("31.2", solved("4 · m =", mapOf("m" to 7.8)))
+        assertEquals("3.142", MathSolver.format(Math.PI))
+        assertEquals("2.718", MathSolver.format(Math.E))
     }
 
     @Test
-    fun rejectsUnsupported() {
+    fun rejectsUnparseableInput() {
         fails("")
         fails("12 + 7")
         fails("2x^2 = 8")
         fails("2 + 3 = 6")
         fails("hello")
-        fails("2x + 3 = 2x + 4")
+        fails("5 + =")
+    }
+
+    // ---- handwriting reader ----------------------------------------------------
+
+    private fun expressionStrokes(
+        text: String,
+        x0: Double = 40.0,
+        baseline: Double = 180.0,
+        height: Double = 48.0,
+    ): List<Stroke> {
+        val config = ToolConfig(baseWidth = 3.0, rgba = Rgba(26, 58, 70))
+        var x = x0
+        val out = ArrayList<Stroke>()
+        for (ch in text) {
+            if (ch == ' ') {
+                x += 20.0
+                continue
+            }
+            val strokes = MathHandwriting.templateStrokes(ch, x, baseline, height, config)
+            out.addAll(strokes)
+            val advance = when (ch) {
+                '=' -> 46.0
+                '×' -> 50.0
+                '+' -> 46.0
+                '-' -> 46.0
+                '.' -> 24.0
+                else -> 56.0
+            } * (height / 82.0)
+            x += advance + 9.0
+        }
+        return out
     }
 
     @Test
-    fun answerIsWrittenAsBluePenStrokes() {
-        val page = com.xnotes.core.model.Page(1080.0, 1440.0)
-        val strokes = MathHandwriting.placeOn(page, "= 19")
-        assertTrue(strokes.isNotEmpty())
-        assertTrue(strokes.all { it.config.rgba == MathHandwriting.ANSWER_BLUE })
-        assertTrue(strokes.all { it.tool == com.xnotes.core.tools.Tool.PEN })
-        assertTrue(strokes.all { it.samples.size >= 2 })
-        val (w, h) = MathHandwriting.measure("= 19", 28.0)
-        assertTrue("expected positive size", w > 0.0 && h > 0.0)
+    fun readerReadsFiveTimesFiveEqualsFromStrokes() {
+        val strokes = expressionStrokes("5×5=")
+        val base = MathInkReader.analyse(strokes)
+        assertNotNull("the handwritten '=' should be found", base)
+        assertTrue("equals should be the last glyph", base!!.equalsIndex == base.glyphs.lastIndex)
+        assertTrue(base.glyphs[base.equalsIndex].equals)
+        val line = MathInkReader.enrich(base, recognizer = null)
+        val decoded = MathInkReader.decode(line, emptyMap(), allowDefinitionLeft = true)
+        assertNotNull("the template reader should read 5×5=", decoded)
+        val dec = decoded!!
+        assertEquals("25", MathSolver.solveLine(dec.leftText + "=", emptyMap()).let {
+            (it as? MathSolver.Outcome.Solved)?.answer
+        })
+    }
+
+    @Test
+    fun answerCopiesTheWritersOwnFiveAndIsBlueAfterEquals() {
+        val strokes = expressionStrokes("5×5=")
+        val base = MathInkReader.analyse(strokes)!!
+        val line = MathInkReader.enrich(base, recognizer = null)
+        val decoded = MathInkReader.decode(line, emptyMap(), allowDefinitionLeft = true)!!
+        val equals = decoded.line.glyphs[decoded.line.equalsIndex]
+        val glyphsForHand = (decoded.left + decoded.right).map { it.text to it.glyph.strokes }
+
+        val answer = MathHandwriting.renderAnswer(
+            answer = "25",
+            equals = equals.bounds,
+            glyphs = glyphsForHand,
+            lineHeight = decoded.line.lineHeight,
+            baseConfig = ToolConfig(),
+            pageRight = 1000.0,
+            fallbackX = 40.0,
+            fallbackBaseline = 240.0,
+        )
+        assertTrue(answer.isNotEmpty())
+        assertTrue(answer.all { it.config.rgba == MathHandwriting.ANSWER_BLUE })
+        assertTrue(answer.all { it.tool == Tool.PEN })
+        val box = MathHandwriting.sampleBox(answer)
+        assertTrue("answer must sit after the equals sign", box.left > equals.bounds.right)
+        assertTrue(box.bottom <= equals.bounds.bottom + decoded.line.lineHeight * 0.6)
+
+        // The '5' in 25 is copied from the writer's own 5: it keeps their stroke shape
+        // (same point count as one of the user's 5 strokes) rather than the template.
+        val userFives = decoded.left.filter { it.text == "5" }.flatMap { it.glyph.strokes }
+        val copied = answer.any { a -> userFives.any { u -> a.sampleCount == u.sampleCount } }
+        assertTrue("expected the 5 in 25 to copy the writer's own 5 stroke", copied)
+    }
+
+    @Test
+    fun readerHandlesDefinitions() {
+        val strokes = expressionStrokes("m=7.8")
+        val base = MathInkReader.analyse(strokes)
+        assertNotNull("an internal '=' should be recognised too", base)
+        val line = MathInkReader.enrich(base!!, recognizer = null)
+        val decoded = MathInkReader.decode(line, emptyMap(), allowDefinitionLeft = true)
+        assertNotNull(decoded)
+        val dec = decoded!!
+        val outcome = MathSolver.solveLine(dec.leftText + "=" + dec.rightText, emptyMap())
+        assertTrue("expected definition, got $outcome", outcome is MathSolver.Outcome.Defined)
+        assertEquals("m", (outcome as MathSolver.Outcome.Defined).name)
+    }
+
+    @Test
+    fun expandSymbolMapsCommonMlKitReadings() {
+        assertTrue(MathInkReader.expandSymbol("s").contains("5"))
+        assertTrue(MathInkReader.expandSymbol("l").contains("1"))
+        assertTrue(MathInkReader.expandSymbol("t").contains("+"))
+        assertTrue(MathInkReader.expandSymbol("x").contains("×"))
+        assertTrue(MathInkReader.expandSymbol("q").contains("9"))
+    }
+
+    @Test
+    fun mlKitStyleReadingsStillDecodeFiveTimesFive() {
+        val strokes = expressionStrokes("5×5=")
+        val base = MathInkReader.analyse(strokes)!!
+        val fives = base.glyphs.filter { it.bounds.centerX < base.glyphs[base.equalsIndex].bounds.centerX }
+        // Pretend ML Kit read the two 5s as "S"/"s" and the × as "x"; the reader maps
+        // those text readings back to maths symbols and solves 5×5=25.
+        val firstFive = fives.first().strokes
+        val secondFive = fives.last().strokes
+        val times = fives.filter { it !== fives.first() && it !== fives.last() }.firstOrNull()
+        val fake: (List<Stroke>, Double) -> List<String> = { ink, _ ->
+            when {
+                ink === firstFive -> listOf("S")
+                ink === secondFive -> listOf("s")
+                times != null && ink === times.strokes -> listOf("x")
+                else -> emptyList()
+            }
+        }
+        val line = MathInkReader.enrich(base, fake)
+        val decoded = MathInkReader.decode(line, emptyMap(), allowDefinitionLeft = true)
+        assertNotNull(decoded)
+        val outcome = MathSolver.solveLine(decoded!!.leftText + "=", emptyMap())
+        assertEquals("25", (outcome as? MathSolver.Outcome.Solved)?.answer)
     }
 }

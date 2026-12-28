@@ -195,6 +195,8 @@ class InteractionController(
     private val onAddPageAtEnd: () -> Unit = {},
     /** A short haptic tick (e.g. the overscroll pull crossed the add-page threshold). */
     private val onHaptic: () -> Unit = {},
+    /** A finished pen stroke was added to page [Int]; used by the per-note Math solver. */
+    private val onStrokeCommitted: ((Int, Stroke) -> Unit)? = null,
 ) {
     /** Whether the system clipboard currently holds an image (provided by the host). */
     var clipboardHasImage: () -> Boolean = { false }
@@ -1792,7 +1794,10 @@ class InteractionController(
                 }
                 circleSelect(stroke, pi) -> Unit
                 scribbleErase(stroke, pi) -> Unit
-                else -> pushStrokeEdit(fileStroke(stroke, pi))
+                else -> {
+                    pushStrokeEdit(fileStroke(stroke, pi))
+                    onStrokeCommitted?.invoke(pi, stroke)
+                }
             }
         }
         // Nothing was committed here (a dismissing tap, or ephemeral ink), but a crossing may

@@ -26,11 +26,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Button
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -53,9 +48,6 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.unit.dp
@@ -71,6 +63,7 @@ import com.xnotes.ui.TextEditorOverlay
 import com.xnotes.ui.Toolbar
 import com.xnotes.ui.SearchTab
 import com.xnotes.ui.insertImagePage
+import com.xnotes.clone.setMathSolver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -79,7 +72,7 @@ import java.io.File
 
 private enum class CloneEditorAction {
     SAVE, SAVE_AS, SHARE, PASTE, SEARCH, ADD_PAGE, DELETE_PAGE, TOGGLE_READ_ONLY,
-    FIT_PAGE, FIT_WIDTH, INFO, MATH_SOLVER,
+    FIT_PAGE, FIT_WIDTH, INFO, TOGGLE_MATH_SOLVER,
 }
 
 /**
@@ -97,7 +90,6 @@ internal fun CloneEditorScreen(
     var pagesOpen by remember { mutableStateOf(false) }
     var searchOpen by remember { mutableStateOf(false) }
     var showInfo by remember { mutableStateOf(false) }
-    var mathOpen by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     val canvas = editor.canvasOpen
     val focusRequester = remember { FocusRequester() }
@@ -302,7 +294,11 @@ internal fun CloneEditorScreen(
             CloneEditorAction.FIT_PAGE -> if (editor.canvasOpen) editor.infinite.zoomToFit() else editor.fitPage()
             CloneEditorAction.FIT_WIDTH -> if (!editor.canvasOpen) editor.fitWidth()
             CloneEditorAction.INFO -> showInfo = true
-            CloneEditorAction.MATH_SOLVER -> mathOpen = true
+            CloneEditorAction.TOGGLE_MATH_SOLVER -> {
+                val next = !editor.mathSolverOn
+                editor.setMathSolver(next)
+                message = context.getString(if (next) R.string.clone_maths_on else R.string.clone_maths_off)
+            }
         }
     }
 
@@ -313,7 +309,6 @@ internal fun CloneEditorScreen(
             pagesOpen -> pagesOpen = false
             searchOpen -> searchOpen = false
             showInfo -> showInfo = false
-            mathOpen -> mathOpen = false
             editor.editingField != null -> editor.commitText()
             editor.flowEditingActive -> editor.flowText.endSession()
             editor.canvasOpen && editor.infiniteOrNull?.editingField != null -> editor.infinite.commitText(null)
@@ -483,81 +478,6 @@ internal fun CloneEditorScreen(
         )
     }
 
-    if (mathOpen) {
-        MathSolverSheet(
-            onDismiss = { mathOpen = false },
-            onSubmit = { equation ->
-                val outcome = com.xnotes.clone.MathSolver.solve(equation)
-                when (outcome) {
-                    is MathSolver.Outcome.Solved -> {
-                        val placed = editor.insertMathSolverAnswer(outcome.result)
-                        if (placed) {
-                            mathOpen = false
-                            message = context.getString(R.string.clone_maths_solved, outcome.result.answer)
-                        } else {
-                            message = context.getString(R.string.clone_maths_no_page)
-                        }
-                    }
-                    is MathSolver.Outcome.Failed -> message = outcome.reason
-                }
-            },
-        )
-    }
-}
-
-/**
- * Type an equation, press Solve, and [CloneEditorScreen] writes the answer as blue ink on the page.
- * The sheet is deliberately the only entry point: the solver is pure local arithmetic/algebra and
- * never claims to be Samsung's Galaxy AI Math solver.
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun MathSolverSheet(
-    onDismiss: () -> Unit,
-    onSubmit: (String) -> Unit,
-) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var equation by remember { mutableStateOf("") }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(
-                stringResource(R.string.clone_maths_solver),
-                fontWeight = FontWeight.SemiBold,
-                style = androidx.compose.material3.MaterialTheme.typography.titleLarge,
-            )
-            Text(
-                stringResource(R.string.clone_maths_hint),
-                style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
-            )
-            OutlinedTextField(
-                value = equation,
-                onValueChange = { equation = it },
-                singleLine = true,
-                label = { Text(stringResource(R.string.clone_maths_equation)) },
-                placeholder = { Text("e.g. 12 + 7 = or 2x + 5 = 15") },
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Ascii,
-                    imeAction = ImeAction.Done,
-                ),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.clone_cancel)) }
-                Spacer(Modifier.width(8.dp))
-                Button(
-                    onClick = { onSubmit(equation) },
-                    enabled = equation.isNotBlank(),
-                ) { Text(stringResource(R.string.clone_maths_solve)) }
-            }
-        }
-    }
 }
 
 @Composable
@@ -605,7 +525,12 @@ private fun CloneEditorTopBar(
                 }
                 DropdownMenuItem(text = { Text(stringResource(R.string.clone_share)) }, onClick = { onAction(CloneEditorAction.SHARE) })
                 DropdownMenuItem(text = { Text(stringResource(R.string.clone_paste)) }, onClick = { onAction(CloneEditorAction.PASTE) })
-                DropdownMenuItem(text = { Text(stringResource(R.string.clone_maths_solver)) }, onClick = { onAction(CloneEditorAction.MATH_SOLVER) })
+                if (!editor.readOnly) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(if (editor.mathSolverOn) R.string.clone_maths_turn_off else R.string.clone_maths_turn_on)) },
+                        onClick = { onAction(CloneEditorAction.TOGGLE_MATH_SOLVER) },
+                    )
+                }
                 if (!canvas) {
                     DropdownMenuItem(text = { Text(stringResource(R.string.clone_search)) }, onClick = { onAction(CloneEditorAction.SEARCH) })
                     DropdownMenuItem(text = { Text(stringResource(R.string.clone_add_page)) }, onClick = { onAction(CloneEditorAction.ADD_PAGE) })

@@ -106,7 +106,7 @@ Every row remains unchecked. Counts refer to the discovered inventory, not a com
 ### `EDITOR-OVERFLOW`
 
 - [ ] Note style/Page template, Sort pages, Share, Save as file, Lock, Add to, Edit cover, Duplicate, Favorite, Secure Folder, Delete, Math solver — source S03/S05/S06/S07; complete order **UNVERIFIED**; clone pair **NOT CAPTURED**. Vendor-only items follow FEATURES.md decisions.
-- [x] Math solver — local offline evaluator from Editor > More > Math solver; answer is blue handwritten ink (not Galaxy AI; see FEATURES.md F-AI-02).
+- [x] Math solver — per-note "Turn on Math solver" in the note More menu; handwritten equations ending with `=` are read on device and the answer appears after the `=` as blue ink matching the writer's hand (not Galaxy AI; see FEATURES.md F-AI-02).
 
 ### `INSERT`
 

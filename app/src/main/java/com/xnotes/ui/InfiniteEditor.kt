@@ -237,6 +237,9 @@ class InfiniteEditor(context: Context, private val textMeasurer: com.xnotes.plat
     /** Fired after any edit that makes the document dirty, so the host can schedule an autosave. */
     var onContentChanged: (() -> Unit)? = null
 
+    /** A finished pen stroke was added to the document; used by the per-note Math solver. */
+    var onStrokeCommitted: ((Stroke) -> Unit)? = null
+
     /** Whether the minimap is shown. */
     var minimapVisible by mutableStateOf(true)
         private set
@@ -2510,7 +2513,12 @@ class InfiniteEditor(context: Context, private val textMeasurer: com.xnotes.plat
         val front = frontInk
         frontInk = false
         if (!front) {
-            if (wandEnabled && stroke.tool.isStroke) holdEphemeral(stroke) else commitItem(stroke)
+            if (wandEnabled && stroke.tool.isStroke) {
+                holdEphemeral(stroke)
+            } else {
+                commitItem(stroke)
+                onStrokeCommitted?.invoke(stroke)
+            }
             return
         }
         pad.freeze()
@@ -2532,6 +2540,7 @@ class InfiniteEditor(context: Context, private val textMeasurer: com.xnotes.plat
         heldItems = heldItems + stroke
         commitItem(stroke)
         captureBehindStroke()
+        onStrokeCommitted?.invoke(stroke)
     }
 
     /**
