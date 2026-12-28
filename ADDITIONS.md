@@ -8,6 +8,7 @@
 - **Handwriting to math**: turn handwritten formulas into LaTeX with an on-device model or your own LLM API.
 - **Math training**: teach the math model your handwriting, and it learns from your fixes too.
 - **Equation detection**: turn automatic equation detection and display equations on or off.
+- **Math solver**: solve a typed equation offline from Editor > More > Math solver (arithmetic, powers, roots, trig, percentages, factorials and one-variable linear equations). The answer is added to the page in blue ink as ordinary pen strokes, so it can be selected, moved, erased and undone like handwriting. Local evaluator; not Galaxy AI.
 - **File reader**: open docx, odt, rtf, txt, xml, tex, html, pptx, ppt, odp, xlsx, csv, epub, fb2, mobi, azw and images as they are, with contents, bookmarks, search, themes and autoscroll. Books show their cover in the explorer.
 - **File import**: turn images, docx, odt, pptx, xlsx, csv, txt, rtf, html, xml and tex into notes.
 - **Import into a note**: add a file to an existing note.

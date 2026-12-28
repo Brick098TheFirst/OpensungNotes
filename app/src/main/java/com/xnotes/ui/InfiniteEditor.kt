@@ -2454,6 +2454,21 @@ class InfiniteEditor(context: Context, private val textMeasurer: com.xnotes.plat
         onMessage?.invoke(appContext.getString(com.xnotes.R.string.audio_unlinked), appContext.getString(com.xnotes.R.string.undo) to { undo() })
     }
 
+    /**
+     * Append generated strokes (Math solver answers) as one undo step. The strokes are
+     * ordinary [Stroke] items in the infinite document, so selection, erase and save work
+     * on them unchanged.
+     */
+    fun addGeneratedStrokes(strokes: List<com.xnotes.core.model.Stroke>): Boolean {
+        if (strokes.isEmpty()) return false
+        val items = strokes.map { it as com.xnotes.core.model.CanvasItem }
+        document.addAll(items)
+        history.push(AddCanvasItems(document, items))
+        markDirty()
+        view.publish()
+        return true
+    }
+
     /** [item] changed how it looks (its waveform arrived, or playback moved): mesh it again and keep the change. */
     fun audioChanged(item: com.xnotes.core.model.AudioItem, save: Boolean = true) {
         if (document.items.none { it === item }) return
