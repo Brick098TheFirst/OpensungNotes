@@ -1,3 +1,5 @@
+import java.io.File
+import java.net.URI
 import java.util.Properties
 
 plugins {
@@ -13,6 +15,45 @@ val keystorePropertiesFile = rootProject.file("keystore.properties")
 val hasReleaseSigning = keystorePropertiesFile.exists()
 val keystoreProperties = Properties().apply {
     if (hasReleaseSigning) keystorePropertiesFile.inputStream().use { load(it) }
+}
+
+// --- bundled handwritten-maths OCR model -------------------------------------
+// Math solver reads handwritten equations with the dedicated pix2text-mfr formula
+// recogniser (MIT, ~120 MB) instead of relying on weak digit templates. The model is
+// fetched once at build time and packaged into the GitHub/Play APKs; F-Droid builds
+// stay model-free. CI has network access, so no large binaries live in git.
+val mathModelAssets = layout.buildDirectory.dir("generated/mathModelAssets")
+val mathModelRelease = "pix2text-mfr-v1.5"
+val mathModelBase = "https://github.com/NeDDy3z/Sponka-Math-Models/releases/download/$mathModelRelease"
+val mathModelFiles = listOf(
+    "model.json" to "$mathModelBase/model.json",
+    "encoder_model.onnx" to "$mathModelBase/encoder_model.onnx",
+    "decoder_model.onnx" to "$mathModelBase/decoder_model.onnx",
+    "tokenizer.json" to "$mathModelBase/tokenizer.json",
+)
+val downloadMathModel by tasks.registering {
+    group = "build"
+    description = "Downloads the bundled pix2text-mfr handwritten-maths model (~120 MB)"
+    outputs.dir(mathModelAssets)
+    doLast {
+        val dir = mathModelAssets.get().asFile.resolve("math/models/pix2text-mfr").apply { mkdirs() }
+        for ((name, url) in mathModelFiles) {
+            val target = File(dir, name)
+            if (target.length() > 0) continue
+            val part = File(dir, "$name.part")
+            val conn = URI(url).toURL().openConnection().apply {
+                connectTimeout = 30_000
+                readTimeout = 180_000
+            }
+            conn.getInputStream().use { input -> part.outputStream().use { input.copyTo(it) } }
+            if (target.exists() && !target.delete()) error("cannot replace ${target.path}")
+            if (!part.renameTo(target)) {
+                part.copyTo(target, overwrite = true)
+                part.delete()
+            }
+            if (target.length() == 0L) error("downloaded empty $name from $url")
+        }
+    }
 }
 
 android {
@@ -100,7 +141,8 @@ android {
             dimension = "store"
             buildConfigField("boolean", "SELF_UPDATE", "true")
             buildConfigField("boolean", "OCR", "true")
-            buildConfigField("boolean", "MATH_RUNTIME_BUNDLED", "false")
+            // The math OCR model and its ONNX Runtime are bundled so recognition works offline out of the box.
+            buildConfigField("boolean", "MATH_RUNTIME_BUNDLED", "true")
         }
         // Play forbids downloading native code, so ONNX Runtime ships inside the APK here.
         create("play") {
@@ -122,6 +164,9 @@ android {
         getByName("github").java.srcDirs("src/mlkit/java", "src/gms/java")
         getByName("play").java.srcDirs("src/mlkit/java", "src/gms/java", "src/play/java")
         getByName("fdroid").java.srcDir("src/noupdate/java")
+        // Bundled math OCR model assets (downloaded into the build dir, not committed to git).
+        getByName("github").assets.srcDir(mathModelAssets)
+        getByName("play").assets.srcDir(mathModelAssets)
     }
 
     compileOptions {
@@ -140,19 +185,18 @@ android {
     }
 }
 
+// Make every GitHub/Play asset merge depend on the model download (debug and release).
+tasks.configureEach {
+    if (name.startsWith("merge") && name.endsWith("Assets") && (name.contains("Github") || name.contains("Play"))) {
+        dependsOn(downloadMathModel)
+    }
+}
+
 kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
         // LatexInternals suppresses INVISIBLE_REFERENCE on purpose; this only silences the warning about that.
         freeCompilerArgs.add("-Xdont-warn-on-error-suppression")
-    }
-}
-
-// The GitHub build downloads ONNX Runtime's core library with the handwritten-maths add-on (see
-// MathOcr); only its small JNI bridge ships in that APK.
-androidComponents {
-    onVariants(selector().withFlavor("store" to "github")) {
-        it.packaging.jniLibs.excludes.add("**/libonnxruntime.so")
     }
 }
 

@@ -194,4 +194,25 @@ class MathSolverTest {
         val outcome = MathSolver.solveLine(decoded!!.leftText + "=", emptyMap())
         assertEquals("25", (outcome as? MathSolver.Outcome.Solved)?.answer)
     }
+
+    @Test
+    fun mathOcrLatexReadingsConvertToSolverInput() {
+        assertEquals("25", solved(LatexToMath.toPlain("5 \\times 5 =")))
+        assertEquals("25", solved(LatexToMath.toPlain("5\\times5=")))
+        assertEquals("2.5", solved(LatexToMath.toPlain("\\frac{10}{4}=")))
+        assertEquals("1", solved(LatexToMath.toPlain("\\frac{1}{2}+\\frac{1}{2}=")))
+        assertEquals("7", solved(LatexToMath.toPlain("\\sqrt{49}=")))
+        assertEquals("3", solved(LatexToMath.toPlain("\\sqrt[2]{9}=")))
+        assertEquals("0.699", solved(LatexToMath.toPlain("\\log_{10} 5=")))
+        assertEquals("1.875", solved(LatexToMath.toPlain("\\log(75)=")))
+        assertEquals("0.707", solved(LatexToMath.toPlain("\\cos(45^{\\circ})=")))
+        assertEquals("6", solved(LatexToMath.toPlain("\\left(2+4\\right)=")))
+        assertEquals("31.2", solved(LatexToMath.toPlain("4\\cdot m="), mapOf("m" to 7.8)))
+        assertEquals("25", solved(LatexToMath.toPlain("5 \\chi 5 =")))
+        assertEquals("25", solved(LatexToMath.toPlain("5 \\times 5 \\equiv")))
+        assertEquals("25", solved(LatexToMath.toPlain("\\mathtt { 5 \\! \\times 5 } =")))
+        assertEquals("25", solved(LatexToMath.toPlain("\\boldsymbol { 5 \\times 5 } =")))
+        val defined = MathSolver.solveLine(LatexToMath.toPlain("m=7.8"))
+        assertTrue(defined is MathSolver.Outcome.Defined)
+    }
 }

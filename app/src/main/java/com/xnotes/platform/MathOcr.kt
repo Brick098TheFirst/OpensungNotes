@@ -129,6 +129,40 @@ object MathOcr {
     fun isInstalled(context: Context, id: String): Boolean =
         if (id == CUSTOM_LLM) MathLlm.ready(context) else supported && installed(context, id) != null
 
+    /**
+     * Extract the model packaged in the APK assets for [id] into its normal app-private
+     * folder, when one was bundled at build time (pix2text-mfr in GitHub/Play builds).
+     * Blocks while copying ~120 MB; call off the main thread. Returns true once ready.
+     */
+    @Synchronized
+    fun ensureBundled(context: Context, id: String = DEFAULT_MODEL): Boolean {
+        val app = context.applicationContext
+        if (installed(app, id) != null) return true
+        val manifest = runCatching {
+            MathModel.parse(JSONObject(app.assets.open("math/$id.json").bufferedReader().use { it.readText() }))
+        }.getOrNull() ?: return false
+        val dir = modelDir(app, id)
+        return runCatching {
+            dir.mkdirs()
+            for (f in manifest.files) {
+                val out = File(dir, f.name)
+                if (out.length() == f.installedSize) continue
+                val part = File(dir, f.name + ".part")
+                app.assets.open("math/models/$id/${f.name}").use { input ->
+                    part.outputStream().use { output -> input.copyTo(output) }
+                }
+                if (out.exists()) out.delete()
+                if (!part.renameTo(out)) {
+                    part.copyTo(out, overwrite = true)
+                    part.delete()
+                }
+            }
+            File(dir, MANIFEST).writeText(manifest.json.toString())
+            filesChanged()
+            installed(app, id) != null
+        }.getOrDefault(false)
+    }
+
     /** Sync [states] and [catalog] with what is on disk; a download in flight is left to report itself. */
     fun refresh(context: Context) {
         migrate(context)

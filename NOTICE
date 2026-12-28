@@ -16,6 +16,14 @@ License 2.0. Its license and source/provenance notes are in
 app/src/main/assets/licenses/. No Samsung font or trademarked asset is
 included.
 
+The GitHub and Play builds bundle the pix2text-mfr handwritten formula OCR model
+(version 1.5, MIT License, Pix2Text by BreezeDeus, https://github.com/breezedeus/Pix2Text),
+fetched at build time from https://github.com/NeDDy3z/Sponka-Math-Models and run with
+ONNX Runtime (MIT License, https://github.com/microsoft/onnxruntime). The model is used by
+Math solver and by the optional handwritten-math feature. Its MIT notice is in
+app/src/main/assets/licenses/pix2text-mfr-MIT.txt. F-Droid builds do not bundle the model
+or ONNX Runtime.
+
 Samsung Notes, Galaxy Store, One UI, Material You, and Samsung-related
 names and marks belong to their respective owners. Any future OFL font
 must include its OFL license.

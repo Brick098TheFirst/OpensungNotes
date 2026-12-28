@@ -186,6 +186,45 @@ internal object MathInkReader {
         return Decoded(line, left, right, left.joinToString("") { it.text }, right.joinToString("") { it.text })
     }
 
+    /**
+     * Build a [Decoded] when the text came from a whole-expression OCR model (MathOcr)
+     * rather than the per-symbol decoder. Glyph labels are aligned to the text so the
+     * answer writer can still copy the writer's own digits (e.g. the 5 in 25); when the
+     * counts do not line up, labels fall back to the glyphs' own candidates.
+     */
+    fun decodedFromPlain(line: Line, plain: String): Decoded? {
+        val eq = plain.indexOf('=')
+        if (eq < 0) return null
+        val leftText = plain.substring(0, eq).trim()
+        val rightText = plain.substring(eq + 1).trim()
+        val leftGlyphs = line.glyphs.subList(0, line.equalsIndex)
+        val rightGlyphs = line.glyphs.subList(line.equalsIndex + 1, line.glyphs.size)
+        return Decoded(line, labelGlyphs(leftText, leftGlyphs), labelGlyphs(rightText, rightGlyphs), leftText, rightText)
+    }
+
+    private fun labelGlyphs(text: String, glyphs: List<Glyph>): List<GlyphChar> {
+        val compact = text.filterNot { it.isWhitespace() }
+        if (compact.length == glyphs.size) {
+            return glyphs.mapIndexed { i, g -> GlyphChar(g, compact[i].toString()) }
+        }
+        val out = ArrayList<GlyphChar>(glyphs.size)
+        var pos = 0
+        for (g in glyphs) {
+            if (pos >= compact.length) {
+                out.add(GlyphChar(g, ""))
+                continue
+            }
+            val remaining = compact.substring(pos)
+            val known = g.candidates.firstOrNull { c ->
+                c.text.isNotEmpty() && remaining.startsWith(c.text)
+            }?.text
+            val label = known ?: remaining.first().toString()
+            out.add(GlyphChar(g, label))
+            pos += label.length.coerceAtLeast(1)
+        }
+        return out
+    }
+
     private val IDENTIFIER = Regex("^[A-Za-z]+$")
 
     private fun decodeGlyphs(
