@@ -1,5 +1,6 @@
 package com.xnotes.clone
 
+import android.content.Context
 import com.xnotes.core.history.AddItems
 import com.xnotes.core.infinite.InfiniteDocument
 import com.xnotes.core.model.Page
@@ -7,6 +8,7 @@ import com.xnotes.core.model.Stroke
 import com.xnotes.core.tools.Tool
 import com.xnotes.core.tools.ToolConfig
 import com.xnotes.platform.HandwritingOcr
+import com.xnotes.platform.MathOcr
 import com.xnotes.ui.Editor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -81,11 +83,19 @@ private fun Editor.scheduleMathSolver(
         if (strokes.none { it === trigger }) return@launch
         val excluded = generatedMathStrokes.toHashSet()
         val ocrLanguage = settings.prefs.ocrLanguage
+        val mathModel = settings.prefs.mathModel
         val constants = HashMap(mathConstants)
         val processed = processedMathEquals.map { it.toList() }
-        val result = withContext(Dispatchers.IO) {
-            readAndSolve(strokes, trigger, excluded, ocrLanguage, constants, processed)
-        } ?: return@launch
+        val context = appContext
+        mathSolverWorking = true
+        val result = try {
+            withContext(Dispatchers.IO) {
+                readAndSolve(context, strokes, trigger, excluded, ocrLanguage, mathModel, constants, processed)
+            }
+        } finally {
+            mathSolverWorking = false
+        }
+        if (result == null) return@launch
         if (!noteOpen) return@launch
         if (page != null) {
             if (controller.state.document.pages.getOrNull(pageIndex) !== page) return@launch
@@ -115,10 +125,12 @@ private data class SolveRead(
 )
 
 private fun readAndSolve(
+    context: Context,
     strokes: List<Stroke>,
     trigger: Stroke,
     excluded: Set<Stroke>,
     ocrLanguage: String,
+    mathModel: String,
     constants: Map<String, Double>,
     processed: List<List<Stroke>>,
 ): SolveRead? {
@@ -126,11 +138,23 @@ private fun readAndSolve(
     val base = MathInkReader.analyse(lineStrokes) ?: return null
     val equalsStrokes = base.glyphs[base.equalsIndex].strokes
     if (isProcessed(processed, equalsStrokes)) return null
+    val equalsGlyph = base.glyphs[base.equalsIndex]
+
+    // 1. Dedicated handwritten-maths OCR (bundled pix2text-mfr, or an installed math
+    //    model). This is trained on handwritten formulas and is much more accurate on
+    //    numbers and operators than the per-symbol fallback below.
+    for (plain in mathOcrReadings(context, base, mathModel)) {
+        val outcome = MathSolver.solveLine(plain, constants)
+        if (outcome is MathSolver.Outcome.Failed) continue
+        val decoded = MathInkReader.decodedFromPlain(base, MathSolver.clean(plain)) ?: continue
+        return SolveRead(decoded, equalsGlyph, outcome)
+    }
+
+    // 2. Per-symbol ML Kit / template reader, then whole-line ML Kit fallback.
     val recognizer = buildRecognizer(ocrLanguage)
     val line = MathInkReader.enrich(base, recognizer)
     val decoded = MathInkReader.decode(line, constants, allowDefinitionLeft = true)
     if (decoded != null) {
-        val equalsGlyph = decoded.line.glyphs[decoded.line.equalsIndex]
         val outcome = MathSolver.solveLine(decoded.leftText + "=" + decoded.rightText, constants)
         if (outcome !is MathSolver.Outcome.Failed) return SolveRead(decoded, equalsGlyph, outcome)
     }
@@ -138,7 +162,6 @@ private fun readAndSolve(
     // for handwritings whose symbols touch and segment badly. This is noisier than the
     // per-symbol reader, so it is only tried when that found no valid reading.
     if (recognizer != null && base.equalsIndex > 0) {
-        val equalsGlyph = base.glyphs[base.equalsIndex]
         val leftStrokes = base.glyphs.take(base.equalsIndex).flatMap { it.strokes }
         val raw = runCatching { recognizer(leftStrokes, base.lineHeight) }.getOrDefault(emptyList())
         for (text in raw) {
@@ -157,11 +180,66 @@ private fun readAndSolve(
     return null
 }
 
+/**
+ * Readings from the dedicated handwritten-maths OCR: the bundled pix2text-mfr model (or
+ * another model the user installed). Returns plain infix candidates including '='.
+ */
+private fun mathOcrReadings(context: Context, base: MathInkReader.Line, preferred: String): List<String> {
+    runCatching { MathOcr.ensureBundled(context) }
+    val model = pickMathModel(context, preferred) ?: return emptyList()
+    val eq = base.equalsIndex
+    val leftStrokes = base.glyphs.take(eq).flatMap { it.strokes }
+    val rightStrokes = base.glyphs.drop(eq + 1).flatMap { it.strokes }
+    val wholeStrokes = base.glyphs.flatMap { it.strokes }
+    fun read(strokes: List<Stroke>): List<String> {
+        if (strokes.isEmpty()) return emptyList()
+        val bounds = MathInkReader.sampleBox(strokes)
+        return runCatching { MathOcr.recognize(context, model, strokes, bounds) }.getOrDefault(emptyList())
+    }
+    val out = LinkedHashSet<String>()
+    if (rightStrokes.isEmpty()) {
+        // Trailing '=': read the expression alone and append '=', then try the whole line.
+        for (latex in read(leftStrokes)) {
+            val plain = LatexToMath.toPlain(latex)
+            if (plain.isNotBlank()) out.add(if (plain.contains('=')) plain else "$plain=")
+        }
+        for (latex in read(wholeStrokes)) {
+            val plain = LatexToMath.toPlain(latex)
+            if (plain.isNotBlank()) out.add(if (plain.contains('=')) plain else "$plain=")
+        }
+    } else {
+        // Internal '=': try the whole line (e.g. m=7.8), then join separate left/right reads.
+        for (latex in read(wholeStrokes)) {
+            val plain = LatexToMath.toPlain(latex)
+            if (plain.contains('=')) out.add(plain)
+        }
+        val left = read(leftStrokes).map { LatexToMath.toPlain(it) }.filter { it.isNotBlank() }
+        val right = read(rightStrokes).map { LatexToMath.toPlain(it) }.filter { it.isNotBlank() }
+        for (l in left) for (r in right) out.add("$l=$r")
+    }
+    return out.toList()
+}
+
+private fun pickMathModel(context: Context, preferred: String): String? {
+    val order = listOf(preferred, MathOcr.RECOMMENDED_MODEL, MathOcr.DEFAULT_MODEL, "pp-formulanet-l")
+        .filter { it.isNotBlank() && it != MathOcr.CUSTOM_LLM }
+        .distinct()
+    return order.firstOrNull { id ->
+        runCatching { MathOcr.isInstalled(context, id) }.getOrDefault(false)
+    }
+}
+
 private fun isProcessed(processed: List<List<Stroke>>, strokes: List<Stroke>): Boolean =
     processed.any { old -> old.size == strokes.size && old.indices.all { old[it] === strokes[it] } }
 
 private fun buildRecognizer(ocrLanguage: String): ((List<Stroke>, Double) -> List<String>)? {
-    val downloaded = runCatching { HandwritingOcr.downloadedLanguages() }.getOrDefault(emptySet())
+    var downloaded = runCatching { HandwritingOcr.downloadedLanguages() }.getOrDefault(emptySet())
+    if (downloaded.isEmpty()) {
+        // The existing handwriting-to-text feature downloads a pack on first use; do the
+        // same for the fallback reader rather than silently dropping to templates.
+        runCatching { HandwritingOcr.ensureModelDownloaded("en") }
+        downloaded = runCatching { HandwritingOcr.downloadedLanguages() }.getOrDefault(emptySet())
+    }
     if (downloaded.isEmpty()) return null
     val tag = when {
         ocrLanguage in downloaded -> ocrLanguage

@@ -1053,6 +1053,8 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
 
     /** Per-note Math solver switch: Samsung Notes' "Turn on Math solver" in the More menu. */
     var mathSolverOn by mutableStateOf(false)
+    /** True while the handwriting OCR is reading an equation in the background. */
+    var mathSolverWorking by mutableStateOf(false)
     internal var mathSolverJob: kotlinx.coroutines.Job? = null
     internal val mathConstants = HashMap<String, Double>()
     internal val generatedMathStrokes: MutableSet<Stroke> =
@@ -1062,6 +1064,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     /** Start a freshly opened/switched note with its stored Math solver setting and clean session. */
     internal fun syncMathSolverState(on: Boolean) {
         mathSolverOn = on
+        mathSolverWorking = false
         mathSolverJob?.cancel()
         mathConstants.clear()
         generatedMathStrokes.clear()
@@ -12617,6 +12620,7 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
     fun goHome() {
         if (!noteOpen) return
         mathSolverJob?.cancel()
+        mathSolverWorking = false
         setAutoScroll(false)
         // Closing the note places a recording still going, before the note is saved.
         AudioRecording.stopFor(this)

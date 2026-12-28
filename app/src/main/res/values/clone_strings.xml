@@ -93,4 +93,5 @@
     <string name="clone_maths_turn_off" translatable="false">Turn off Math solver</string>
     <string name="clone_maths_on" translatable="false">Math solver on — write an equation ending with =</string>
     <string name="clone_maths_off" translatable="false">Math solver off</string>
+    <string name="clone_maths_reading" translatable="false">Math solver is reading the handwriting…</string>
 </resources>

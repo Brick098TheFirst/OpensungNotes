@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.systemBars
@@ -419,6 +420,30 @@ internal fun CloneEditorScreen(
                 }
                 if (!searchOpen) {
                     com.xnotes.ui.LaserPointerOverlay()
+                }
+                if (editor.mathSolverWorking) {
+                    Surface(
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp).zIndex(4f),
+                        color = tokens.chrome,
+                        shape = RoundedCornerShape(12.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            androidx.compose.material3.CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                                color = tokens.onChrome,
+                            )
+                            Text(
+                                stringResource(R.string.clone_maths_reading),
+                                color = tokens.onChrome,
+                                style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                    }
                 }
             }
         }
