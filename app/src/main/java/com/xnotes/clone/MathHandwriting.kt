@@ -38,13 +38,17 @@ object MathHandwriting {
     private const val GLYPH_HEIGHT_UNITS = 82.0 // template box: y 18 (cap) to 100 (baseline)
     private const val TRACKING_FACTOR = 0.06 // extra gap between generated glyphs, × digit height
     private const val EQUALS_GAP_FACTOR = 0.30 // gap after '=', × digit height
+    private const val MIN_ANSWER_SCALE = 0.45 // smallest answer shrink that stays on the '=' line
+    private const val TIGHT_EQUALS_GAP_FACTOR = 0.14 // gap tried before shrinking at the page edge
+    private const val OPERATOR_CHARS = "+-−–—×÷*/=<>≤≥%^.,:;()[]{}√|°!?~\\"
 
     /**
      * Answers are ordinary pen strokes in the page's coordinates. [equals] is the box of
      * the writer's drawn '='. [glyphs] maps each recognised symbol to the user strokes
-     * that drew it (used both for copying and to measure the hand). [smallMaxX] is the
-     * right limit of the writing area (page edge); if the answer does not fit to the
-     * right of '=', it is placed on the next line at ([fallbackX], [fallbackBaseline]).
+     * that drew it (used both for copying and to measure the hand). [pageRight] is the
+     * right limit of the writing area (page edge); a slightly tight answer shrinks to
+     * stay right after '=', and only with no usable room is it placed on the next line
+     * at ([fallbackX], [fallbackBaseline]).
      */
     fun renderAnswer(
         answer: String,
@@ -60,68 +64,99 @@ object MathHandwriting {
         if (text.isEmpty()) return emptyList()
         val style = measureStyle(glyphs, equals, lineHeight, baseConfig)
         val byChar = HashMap<Char, List<Stroke>>()
-        val glyphByChar = HashMap<Char, Stroke>()
         for ((label, strokes) in glyphs) {
             if (label.length == 1 && strokes.isNotEmpty() && label[0] !in byChar) {
                 byChar[label[0]] = strokes
-                glyphByChar[label[0]] = strokes.first()
             }
         }
-        val unit = style.digitHeight / GLYPH_HEIGHT_UNITS
         val gap = style.digitHeight * EQUALS_GAP_FACTOR
 
-        // Width estimate for fit check and fallback.
-        var estimate = 0.0
-        for (ch in text) {
-            estimate += if (ch == ' ') style.digitHeight * 0.32
-            else glyphWidth(ch, byChar[ch], style, unit) + style.digitHeight * TRACKING_FACTOR
-        }
+        // Width of the full answer, including the tracking after its last glyph, so a
+        // layout that fits this estimate never crosses the right limit. A trailing gap
+        // is only a few pixels, but it used to be enough to bounce short answers to the
+        // next line even when they visibly fit after the '='.
+        fun advanceFor(ch: Char, drawStyle: Style, drawUnit: Double): Double =
+            if (ch == ' ') drawStyle.digitHeight * 0.32
+            else glyphWidth(ch, byChar[ch], drawStyle, drawUnit) + drawStyle.digitHeight * TRACKING_FACTOR
+        var naturalWidth = 0.0
+        val naturalUnit = style.digitHeight / GLYPH_HEIGHT_UNITS
+        for (ch in text) naturalWidth += advanceFor(ch, style, naturalUnit)
 
         var startX = equals.right + gap
         var useFallback = false
-        if (startX + estimate > pageRight - 8.0) {
-            if (fallbackBaseline.isFinite()) {
+        var drawStyle = style
+        if (naturalWidth > 0.0 && startX + naturalWidth > pageRight) {
+            // First close the gap to '=' as far as comfortable; then shrink the answer
+            // enough to stay on this line. Moving to the next line is the last resort.
+            val tightGap = style.digitHeight * TIGHT_EQUALS_GAP_FACTOR
+            if (equals.right + tightGap < startX) startX = equals.right + tightGap
+            val available = pageRight - startX
+            val fit = if (available > 0.0) available / naturalWidth else 0.0
+            if (fit >= MIN_ANSWER_SCALE) {
+                drawStyle = style.scaled(fit)
+            } else if (fallbackBaseline.isFinite()) {
                 startX = fallbackX
                 useFallback = true
+            } else if (fit > 0.0) {
+                drawStyle = style.scaled(fit)
             }
         }
-        val baselineAt: (Double) -> Double = { x ->
-            if (useFallback) fallbackBaseline
-            else style.baselineAt(equals.centerX) + style.slope * (x - equals.centerX)
+        fun layout(style: Style, startX: Double, useFallback: Boolean): List<Stroke> {
+            val baselineAt: (Double) -> Double = { x ->
+                if (useFallback) fallbackBaseline
+                else style.baselineAt(equals.centerX) + style.slope * (x - equals.centerX)
+            }
+            val out = ArrayList<Stroke>()
+            var penX = startX
+            val drawUnit = style.digitHeight / GLYPH_HEIGHT_UNITS
+            var index = 0
+            for (ch in text) {
+                if (ch == ' ') {
+                    penX += style.digitHeight * 0.32
+                    continue
+                }
+                val copied = byChar[ch]
+                if (copied != null) {
+                    out.addAll(
+                        copyGlyph(
+                            ch = ch,
+                            source = copied,
+                            penX = penX,
+                            baselineAt = baselineAt,
+                            style = style,
+                            glyphIndex = index,
+                        ),
+                    )
+                } else {
+                    out.addAll(
+                        renderGeneratedGlyph(
+                            ch = ch,
+                            penX = penX,
+                            baselineAt = baselineAt,
+                            style = style,
+                            glyphIndex = index,
+                        ),
+                    )
+                }
+                penX += advanceFor(ch, style, drawUnit)
+                index++
+            }
+            return out
         }
-
-        val out = ArrayList<Stroke>()
-        var penX = startX
-        var index = 0
-        for (ch in text) {
-            if (ch == ' ') {
-                penX += style.digitHeight * 0.32
-                continue
+        var out = layout(drawStyle, startX, useFallback)
+        // Slant and glyph bearings can make the real ink a little wider than the
+        // advance estimate; shrink once more against the measured ink so the answer
+        // really stays inside the page edge.
+        if (!useFallback && pageRight.isFinite() && out.isNotEmpty()) {
+            val right = sampleBox(out).right
+            if (right > pageRight + 0.01 && startX < pageRight) {
+                val span = right - startX
+                if (span > 0.0) {
+                    val correction = ((pageRight - startX) / span).coerceIn(0.1, 1.0) * 0.995
+                    drawStyle = drawStyle.scaled(correction)
+                    out = layout(drawStyle, startX, false)
+                }
             }
-            val copied = byChar[ch]
-            if (copied != null) {
-                val strokes = copyGlyph(
-                    ch = ch,
-                    source = copied,
-                    penX = penX,
-                    baselineAt = baselineAt,
-                    style = style,
-                    glyphIndex = index,
-                )
-                out.addAll(strokes)
-                penX += glyphWidth(ch, copied, style, unit) + style.digitHeight * TRACKING_FACTOR
-            } else {
-                val strokes = renderGeneratedGlyph(
-                    ch = ch,
-                    penX = penX,
-                    baselineAt = baselineAt,
-                    style = style,
-                    glyphIndex = index,
-                )
-                out.addAll(strokes)
-                penX += advance(ch) * unit + style.digitHeight * TRACKING_FACTOR
-            }
-            index++
         }
         return out
     }
@@ -159,6 +194,13 @@ object MathHandwriting {
         val config: ToolConfig,
     ) {
         fun baselineAt(x: Double): Double = baselineAtOrigin + slope * x
+
+        fun scaled(factor: Double): Style = copy(
+            digitHeight = digitHeight * factor,
+            sourceGlyphHeight = sourceGlyphHeight * factor,
+            scale = scale * factor,
+            baseWidth = (baseWidth * factor).coerceAtLeast(0.5),
+        )
     }
 
     private fun measureStyle(
@@ -173,15 +215,28 @@ object MathHandwriting {
         val tall = boxes.filter { it.second.h > max(4.0, lineHeight * 0.35) }
         val glyphHeight = median(tall.map { it.second.h }).takeIf { it > 1.0 }
             ?: lineHeight.coerceAtLeast(12.0)
-        // Answer at the same size as the digits just written.
+        // Answer at the same size as the digits just written. Exponents/subscripts are
+        // smaller than main-line digits, so ignore boxes well under the tallest digit
+        // when measuring the main writing height and baseline.
         val digitBoxes = boxes.filter { it.first.isNotEmpty() && it.first.all(Char::isDigit) }
-        val digitHeight = median(digitBoxes.map { it.second.h }.ifEmpty { tall.map { it.second.h } })
+        val maxDigitHeight = digitBoxes.maxOfOrNull { it.second.h } ?: 0.0
+        val mainDigitBoxes = digitBoxes.filter { it.second.h >= maxDigitHeight * 0.68 }
+            .ifEmpty { digitBoxes }
+        val digitHeight = median(mainDigitBoxes.map { it.second.h }.ifEmpty { tall.map { it.second.h } })
             .takeIf { it > 1.0 } ?: glyphHeight.coerceAtLeast(12.0)
 
-        // Brackets, radicals and slashes run below the baseline; do not let them drag the
-        // fitted baseline down.
-        val baselineBoxes = tall.filter { (label, _) ->
-            label.isNotEmpty() && label.none { it in "()√|/[]{}" }
+        // Fit the baseline from the main-line digits/letters, not from operators such as
+        // '+' and '×': their strokes sit above the writing baseline and used to lift the
+        // blue answer a few pixels above the writer's numbers. Brackets and radicals run
+        // below it too, and superscript digits are not on the main baseline.
+        val baselineBoxes = mainDigitBoxes.ifEmpty {
+            tall.filter { (label, _) ->
+                label.isNotEmpty() && label.all { it.isLetter() }
+            }
+        }.ifEmpty {
+            tall.filter { (label, _) ->
+                label.isNotEmpty() && label.none { it in OPERATOR_CHARS || it.isWhitespace() }
+            }
         }.ifEmpty { tall }
         var meanY = median(baselineBoxes.map { it.second.bottom }).takeIf { it.isFinite() } ?: equals.bottom
         // Slope of the baseline across the expression.
@@ -232,10 +287,15 @@ object MathHandwriting {
         val slant = if (slantLength > 4.0) (slantWeighted / slantLength).coerceIn(-0.32, 0.42) else 0.06
         val widths = glyphs.flatMap { it.second }.map { it.config.baseWidth }.filter { it > 0.0 }
         val sourceWidth = median(widths).takeIf { it > 0.0 } ?: baseConfig.baseWidth
-        val scale = digitHeight / glyphHeight
+        // Copy the writer's own glyphs at their size relative to the measured digit height;
+        // for digits that is 1:1, rather than growing them when the line also has short
+        // operators in its 'tall' median.
+        val sourceGlyphHeight = median(mainDigitBoxes.map { it.second.h }.ifEmpty { baselineBoxes.map { it.second.h } })
+            .takeIf { it > 1.0 } ?: glyphHeight
+        val scale = digitHeight / sourceGlyphHeight
         return Style(
             digitHeight = digitHeight,
-            sourceGlyphHeight = glyphHeight,
+            sourceGlyphHeight = sourceGlyphHeight,
             scale = scale,
             baseline = meanY,
             baselineAtOrigin = baselineAtOrigin,
@@ -266,10 +326,12 @@ object MathHandwriting {
             val n = stroke.sampleCount
             if (n == 0) continue
             val pts = ArrayList<Sample>(n)
+            // Map by the writer's baseline so ascenders/descenders keep their place; a
+            // superscript glyph keeps its own bottom as its baseline instead.
+            val lineBaseline = style.baselineAt(box.centerX)
+            val sourceBaseline = if (box.bottom < lineBaseline - style.digitHeight * 0.35) box.bottom else lineBaseline
             for (i in 0 until n) {
                 val x = penX + (stroke.xAt(i) - box.left) * s
-                // Map by the writer's baseline so ascenders/descenders keep their place.
-                val sourceBaseline = sourceBaselineFor(source, box)
                 val y = baselineAt(x) + (stroke.yAt(i) - sourceBaseline) * s
                 pts.add(Sample(x, y, stroke.pAt(i).coerceIn(0.15, 1.0), stroke.tAt(i), 0.0))
             }
@@ -283,12 +345,6 @@ object MathHandwriting {
             out.add(Stroke(Tool.PEN, cfg, pts))
         }
         return out
-    }
-
-    private fun sourceBaselineFor(source: List<Stroke>, box: Rect): Double {
-        // The lowest point of the glyphs normally sits on the baseline; for a decimal dot
-        // that is correct too (the dot itself sits on the baseline).
-        return box.bottom
     }
 
     // ---- generating a glyph in the measured style ------------------------------

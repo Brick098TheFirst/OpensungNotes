@@ -8,6 +8,7 @@ import com.xnotes.core.model.Stroke
 import com.xnotes.core.tools.Tool
 import com.xnotes.core.tools.ToolConfig
 import com.xnotes.platform.HandwritingOcr
+import com.xnotes.platform.MathDigits
 import com.xnotes.platform.MathOcr
 import com.xnotes.ui.Editor
 import kotlinx.coroutines.Dispatchers
@@ -142,18 +143,23 @@ private fun readAndSolve(
     if (isProcessed(processed, equalsStrokes)) return null
     val equalsGlyph = base.glyphs[base.equalsIndex]
 
-    // 1. Dedicated handwritten-maths OCR (bundled TexTeller + pix2text-mfr, or any
-    //    installed math model). These are trained on handwritten formulas and are far
-    //    more accurate on numbers and operators than the per-symbol fallback below.
+    // 1. Any full handwritten-formula model the user chose to download separately.
     solveWithMathOcr(context, base, mathModel, constants, equalsGlyph)?.let { return it }
 
-    // 2. Per-symbol ML Kit / template reader, then whole-line ML Kit fallback.
-    val recognizer = buildRecognizer(ocrLanguage)
-    val line = MathInkReader.enrich(base, recognizer)
-    val decoded = MathInkReader.decode(line, constants, allowDefinitionLeft = true)
-    if (decoded != null) {
+    // 2. Fast per-symbol reader with the tiny bundled digit model, geometry and
+    //    templates (plus ML Kit only when its language pack is already on the device).
+    val digits = MathDigits.get(context)
+    var recognizer = buildRecognizer(ocrLanguage, allowDownload = false)
+    fun perSymbol(rec: ((List<Stroke>, Double) -> List<String>)?): SolveRead? {
+        val line = MathInkReader.enrich(base, rec, digits)
+        val decoded = MathInkReader.decode(line, constants, allowDefinitionLeft = true) ?: return null
         val outcome = MathSolver.solveLine(decoded.leftText + "=" + decoded.rightText, constants)
-        if (outcome !is MathSolver.Outcome.Failed) return SolveRead(decoded, equalsGlyph, outcome)
+        return if (outcome !is MathSolver.Outcome.Failed) SolveRead(decoded, equalsGlyph, outcome) else null
+    }
+    perSymbol(recognizer)?.let { return it }
+    if (recognizer == null) {
+        recognizer = buildRecognizer(ocrLanguage, allowDownload = true)
+        if (recognizer != null) perSymbol(recognizer)?.let { return it }
     }
     // Fallback: ask the handwriting recogniser to read the whole left side as a line,
     // for handwritings whose symbols touch and segment badly. This is noisier than the
@@ -178,9 +184,9 @@ private fun readAndSolve(
 }
 
 /**
- * Tries the dedicated handwritten-maths OCR models in accuracy order: the bundled
- * TexTeller first, then pix2text-mfr (also bundled), then another installed model.
- * A model that fails to load or returns no valid solve simply falls through to the next.
+ * Tries any optional handwritten-maths OCR model the user installed (the model chosen
+ * in Preferences first, then the other known ids). A model that fails to load or
+ * returns no valid solve simply falls through to the next.
  */
 private fun solveWithMathOcr(
     context: Context,
@@ -189,8 +195,6 @@ private fun solveWithMathOcr(
     constants: Map<String, Double>,
     equalsGlyph: MathInkReader.Glyph,
 ): SolveRead? {
-    runCatching { MathOcr.ensureBundled(context, MathOcr.RECOMMENDED_MODEL) }
-    runCatching { MathOcr.ensureBundled(context, MathOcr.DEFAULT_MODEL) }
     val order = listOf(MathOcr.RECOMMENDED_MODEL, preferred, MathOcr.DEFAULT_MODEL, "pp-formulanet-l")
         .filter { it.isNotBlank() && it != MathOcr.CUSTOM_LLM }
         .distinct()
@@ -247,9 +251,12 @@ private fun mathOcrReadingsForModel(context: Context, model: String, base: MathI
 private fun isProcessed(processed: List<List<Stroke>>, strokes: List<Stroke>): Boolean =
     processed.any { old -> old.size == strokes.size && old.indices.all { old[it] === strokes[it] } }
 
-private fun buildRecognizer(ocrLanguage: String): ((List<Stroke>, Double) -> List<String>)? {
+private fun buildRecognizer(
+    ocrLanguage: String,
+    allowDownload: Boolean = true,
+): ((List<Stroke>, Double) -> List<String>)? {
     var downloaded = runCatching { HandwritingOcr.downloadedLanguages() }.getOrDefault(emptySet())
-    if (downloaded.isEmpty()) {
+    if (downloaded.isEmpty() && allowDownload) {
         // The existing handwriting-to-text feature downloads a pack on first use; do the
         // same for the fallback reader rather than silently dropping to templates.
         runCatching { HandwritingOcr.ensureModelDownloaded("en") }
@@ -309,7 +316,7 @@ private fun Editor.insertSolvedAnswer(
         glyphs = glyphsForHand,
         lineHeight = line.lineHeight,
         baseConfig = baseConfig,
-        pageRight = target.width - 8.0,
+        pageRight = target.width - 4.0,
         fallbackX = left.coerceIn(12.0, (target.width * 0.5).coerceAtLeast(12.0)),
         fallbackBaseline = (bottom + line.lineHeight * 1.25).coerceAtMost((target.height - line.lineHeight).coerceAtLeast(12.0)),
     )

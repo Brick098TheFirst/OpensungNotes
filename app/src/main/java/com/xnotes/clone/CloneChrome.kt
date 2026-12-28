@@ -1,11 +1,22 @@
 package com.xnotes.clone
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -128,3 +139,102 @@ internal fun CloneSymbolButton(
         )
     }
 }
+
+/** The clone chrome's Material menu surface: rounded, lifted and tinted from the active palette. */
+@Composable
+internal fun CloneMenu(
+    expanded: Boolean,
+    onDismissRequest: () -> Unit,
+    tokens: CloneTokens,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismissRequest,
+        modifier = modifier,
+        shape = RoundedCornerShape(16.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        tonalElevation = 2.dp,
+        shadowElevation = 6.dp,
+        border = BorderStroke(1.dp, tokens.border.copy(alpha = 0.55f)),
+        content = content,
+    )
+}
+
+@Composable
+internal fun CloneMenuItem(
+    text: String,
+    tokens: CloneTokens,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+) {
+    DropdownMenuItem(
+        text = { Text(text) },
+        onClick = onClick,
+        enabled = enabled,
+        colors = MenuDefaults.itemColors(
+            textColor = tokens.text,
+            disabledTextColor = tokens.muted.copy(alpha = 0.55f),
+        ),
+    )
+}
+
+/** The clone chrome's Material dialog: tonal surface, generous corners and palette text. */
+@Composable
+internal fun CloneDialog(
+    onDismissRequest: () -> Unit,
+    tokens: CloneTokens,
+    title: @Composable () -> Unit,
+    confirmButton: @Composable () -> Unit,
+    text: (@Composable () -> Unit)? = null,
+    dismissButton: (@Composable () -> Unit)? = null,
+) {
+    AlertDialog(
+        onDismissRequest = onDismissRequest,
+        title = title,
+        text = text,
+        confirmButton = confirmButton,
+        dismissButton = dismissButton,
+        shape = RoundedCornerShape(24.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        titleContentColor = tokens.text,
+        textContentColor = tokens.text.copy(alpha = 0.86f),
+        tonalElevation = 2.dp,
+    )
+}
+
+@Composable
+internal fun CloneTextButton(
+    label: String,
+    tokens: CloneTokens,
+    enabled: Boolean = true,
+    contentColor: Color = tokens.accent,
+    onClick: () -> Unit,
+) {
+    TextButton(
+        onClick = onClick,
+        enabled = enabled,
+        colors = ButtonDefaults.textButtonColors(
+            contentColor = contentColor,
+            disabledContentColor = tokens.muted.copy(alpha = 0.5f),
+        ),
+    ) {
+        Text(label)
+    }
+}
+
+@Composable
+internal fun cloneFieldColors(tokens: CloneTokens) = OutlinedTextFieldDefaults.colors(
+    focusedTextColor = tokens.text,
+    unfocusedTextColor = tokens.text,
+    focusedContainerColor = tokens.paper,
+    unfocusedContainerColor = tokens.paper,
+    cursorColor = tokens.accent,
+    focusedBorderColor = tokens.accent,
+    unfocusedBorderColor = tokens.border,
+    focusedLabelColor = tokens.accent,
+    unfocusedLabelColor = tokens.muted,
+    focusedPlaceholderColor = tokens.muted,
+    unfocusedPlaceholderColor = tokens.muted,
+)

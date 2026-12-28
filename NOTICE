@@ -16,15 +16,24 @@ License 2.0. Its license and source/provenance notes are in
 app/src/main/assets/licenses/. No Samsung font or trademarked asset is
 included.
 
-The GitHub and Play builds bundle two handwritten formula OCR models: TexTeller 3.0
-(Apache License 2.0, https://github.com/OleehyO/TexTeller) and pix2text-mfr 1.5 (MIT
-License, Pix2Text by BreezeDeus, https://github.com/breezedeus/Pix2Text), fetched at build
-time from https://github.com/NeDDy3z/Sponka-Math-Models and run with ONNX Runtime (MIT
-License, https://github.com/microsoft/onnxruntime). The models are used by Math solver and
-by the optional handwritten-math feature. Their licence notices are in
-app/src/main/assets/licenses/texteller-Apache-2.0.txt and
-app/src/main/assets/licenses/pix2text-mfr-MIT.txt. F-Droid builds do not bundle the models
-or ONNX Runtime.
+The GitHub and Play builds bundle a small handwritten digit classifier for Math solver
+(app/src/main/assets/math/digits.bin, ~43 KB). It was trained for this project on the
+EMNIST Digits and EMNIST Letters splits of NIST Special Database 19 (NIST data is a
+US-government work that is freely usable with attribution; cite Cohen, Afshar, Tapson
+and van Schaik, "EMNIST: an extension of MNIST to handwritten letters", 2017) together
+with synthetic glyphs drawn from Opensung Notes' own vector alphabet. NIST does not
+endorse this project. The classifier weights are released under this repository's MIT
+License.
+
+The larger handwritten-formula models are no longer bundled. The optional handwritten-
+math feature can download TexTeller 3.0 (Apache License 2.0,
+https://github.com/OleehyO/TexTeller), pix2text-mfr 1.5 (MIT License, Pix2Text by
+BreezeDeus, https://github.com/breezedeus/Pix2Text) or PP-FormulaNet (Apache License 2.0)
+from https://github.com/NeDDy3z/Sponka-Math-Models on request and runs them with ONNX
+Runtime (MIT License, https://github.com/microsoft/onnxruntime). Their licence notices
+remain in app/src/main/assets/licenses/texteller-Apache-2.0.txt and
+app/src/main/assets/licenses/pix2text-mfr-MIT.txt. F-Droid builds do not bundle ONNX
+Runtime or any model.
 
 Samsung Notes, Galaxy Store, One UI, Material You, and Samsung-related
 names and marks belong to their respective owners. Any future OFL font

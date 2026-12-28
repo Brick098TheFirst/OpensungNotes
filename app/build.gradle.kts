@@ -1,6 +1,3 @@
-import java.io.File
-import java.net.URI
-import java.security.MessageDigest
 import java.util.Properties
 
 plugins {
@@ -16,74 +13,6 @@ val keystorePropertiesFile = rootProject.file("keystore.properties")
 val hasReleaseSigning = keystorePropertiesFile.exists()
 val keystoreProperties = Properties().apply {
     if (hasReleaseSigning) keystorePropertiesFile.inputStream().use { load(it) }
-}
-
-// --- bundled handwritten-maths OCR models -------------------------------------
-// Math solver reads handwritten equations with the dedicated handwritten/maths OCR
-// models instead of weak digit templates. Both the recommended TexTeller model
-// (Apache-2.0, ~318 MB) and the faster pix2text-mfr fallback (MIT, ~120 MB) are
-// fetched at build time and packaged into the GitHub/Play APKs; F-Droid stays
-// model-free. CI has network access, so no large binaries live in git.
-val mathModelAssets = layout.buildDirectory.dir("generated/mathModelAssets")
-val mathModelBase = "https://github.com/NeDDy3z/Sponka-Math-Models/releases/download"
-// id -> release tag + files
-val bundledMathModels = mapOf(
-    "texteller" to ("texteller-v3.0" to listOf("model.json", "encoder_model.onnx", "decoder_model.onnx", "tokenizer.json")),
-    "pix2text-mfr" to ("pix2text-mfr-v1.5" to listOf("model.json", "encoder_model.onnx", "decoder_model.onnx", "tokenizer.json")),
-)
-fun sha256Of(file: File): String {
-    val digest = MessageDigest.getInstance("SHA-256")
-    file.inputStream().use { input ->
-        val buf = ByteArray(64 * 1024)
-        while (true) {
-            val n = input.read(buf)
-            if (n < 0) break
-            digest.update(buf, 0, n)
-        }
-    }
-    return digest.digest().joinToString("") { "%02x".format(it) }
-}
-
-val downloadMathModel by tasks.registering {
-    group = "build"
-    description = "Downloads the bundled handwritten-maths OCR models (TexTeller + pix2text-mfr, ~440 MB)"
-    outputs.dir(mathModelAssets)
-    doLast {
-        val json = groovy.json.JsonSlurper()
-        for ((id, spec) in bundledMathModels) {
-            val (tag, files) = spec
-            val dir = mathModelAssets.get().asFile.resolve("math/models/$id").apply { mkdirs() }
-            for (name in files) {
-                val target = File(dir, name)
-                if (target.length() > 0) continue
-                val url = "$mathModelBase/$tag/$name"
-                val part = File(dir, "$name.part")
-                val conn = URI(url).toURL().openConnection().apply {
-                    connectTimeout = 30_000
-                    readTimeout = 300_000
-                }
-                conn.getInputStream().use { input -> part.outputStream().use { input.copyTo(it) } }
-                if (target.exists() && !target.delete()) error("cannot replace ${target.path}")
-                if (!part.renameTo(target)) {
-                    part.copyTo(target, overwrite = true)
-                    part.delete()
-                }
-                if (target.length() == 0L) error("downloaded empty $name from $url")
-            }
-            // Verify every bundled file against the release manifest before packaging.
-            val manifest = json.parse(File(dir, "model.json")) as Map<*, *>
-            val entries = manifest["files"] as List<*>
-            for (entry in entries) {
-                val m = entry as Map<*, *>
-                val name = m["name"] as String
-                val want = m["sha256"] as String
-                val file = File(dir, name)
-                if (!file.isFile) error("missing model file $name")
-                val got = sha256Of(file)
-                if (!got.equals(want, ignoreCase = true)) error("checksum mismatch for $id/$name (got $got)")
-            }
-        }
-    }
 }
 
 android {
@@ -171,7 +100,7 @@ android {
             dimension = "store"
             buildConfigField("boolean", "SELF_UPDATE", "true")
             buildConfigField("boolean", "OCR", "true")
-            // The math OCR model and its ONNX Runtime are bundled so recognition works offline out of the box.
+            // The tiny digit model works offline out of the box; ONNX Runtime ships for optional downloadable formula models.
             buildConfigField("boolean", "MATH_RUNTIME_BUNDLED", "true")
         }
         // Play forbids downloading native code, so ONNX Runtime ships inside the APK here.
@@ -194,9 +123,6 @@ android {
         getByName("github").java.srcDirs("src/mlkit/java", "src/gms/java")
         getByName("play").java.srcDirs("src/mlkit/java", "src/gms/java", "src/play/java")
         getByName("fdroid").java.srcDir("src/noupdate/java")
-        // Bundled math OCR model assets (downloaded into the build dir, not committed to git).
-        getByName("github").assets.srcDir(mathModelAssets)
-        getByName("play").assets.srcDir(mathModelAssets)
     }
 
     compileOptions {
@@ -212,13 +138,6 @@ android {
     // Lists every values-* translation in the manifest so Android 13+ offers a per-app language.
     androidResources {
         generateLocaleConfig = true
-    }
-}
-
-// Make every GitHub/Play asset merge depend on the model download (debug and release).
-tasks.configureEach {
-    if (name.startsWith("merge") && name.endsWith("Assets") && (name.contains("Github") || name.contains("Play"))) {
-        dependsOn(downloadMathModel)
     }
 }
 

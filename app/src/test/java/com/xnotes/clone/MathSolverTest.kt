@@ -149,6 +149,69 @@ class MathSolverTest {
     }
 
     @Test
+    fun answerAlignsWithDigitsNotOperators() {
+        val strokes = expressionStrokes("1+2+3+4=")
+        val base = MathInkReader.analyse(strokes)!!
+        val line = MathInkReader.enrich(base, recognizer = null)
+        val decoded = MathInkReader.decode(line, emptyMap(), allowDefinitionLeft = true)!!
+        val equals = decoded.line.glyphs[decoded.line.equalsIndex]
+        val glyphsForHand = (decoded.left + decoded.right).map { it.text to it.glyph.strokes }
+        val answer = MathHandwriting.renderAnswer(
+            answer = "10",
+            equals = equals.bounds,
+            glyphs = glyphsForHand,
+            lineHeight = decoded.line.lineHeight,
+            baseConfig = ToolConfig(),
+            pageRight = 1000.0,
+            fallbackX = 40.0,
+            fallbackBaseline = 999.0,
+        )
+        val box = MathHandwriting.sampleBox(answer)
+        val digitBottoms = (decoded.left + decoded.right)
+            .filter { it.text.length == 1 && it.text[0].isDigit() }
+            .map { it.glyph.bounds.bottom }
+        val digitBaseline = digitBottoms.average()
+        assertTrue(
+            "answer baseline ${box.bottom} should match digit baseline $digitBaseline",
+            kotlin.math.abs(box.bottom - digitBaseline) <= decoded.line.lineHeight * 0.12,
+        )
+    }
+
+    @Test
+    fun tightPageEdgeShrinksAnswerAfterEqualsInsteadOfMovingItBelow() {
+        val strokes = expressionStrokes("12+7=")
+        val base = MathInkReader.analyse(strokes)!!
+        val line = MathInkReader.enrich(base, recognizer = null)
+        val decoded = MathInkReader.decode(line, emptyMap(), allowDefinitionLeft = true)!!
+        val equals = decoded.line.glyphs[decoded.line.equalsIndex]
+        val glyphsForHand = (decoded.left + decoded.right).map { it.text to it.glyph.strokes }
+        fun render(limit: Double) = MathHandwriting.renderAnswer(
+            answer = "19",
+            equals = equals.bounds,
+            glyphs = glyphsForHand,
+            lineHeight = decoded.line.lineHeight,
+            baseConfig = ToolConfig(),
+            pageRight = limit,
+            fallbackX = 40.0,
+            fallbackBaseline = 999.0,
+        )
+        val natural = render(1000.0)
+        val naturalBox = MathHandwriting.sampleBox(natural)
+        val limit = naturalBox.right - naturalBox.w * 0.40
+        val tight = render(limit)
+        assertTrue(tight.isNotEmpty())
+        val tightBox = MathHandwriting.sampleBox(tight)
+        assertTrue("answer stays after '='", tightBox.left > equals.bounds.right)
+        assertTrue("answer fits in the page limit", tightBox.right <= limit + 0.5)
+        assertTrue("answer shrinks to fit", tightBox.w < naturalBox.w * 0.9)
+        assertTrue("answer keeps the writing baseline", tightBox.bottom < 260.0)
+        assertTrue(
+            "answer baseline stays close to the natural one",
+            kotlin.math.abs(tightBox.bottom - naturalBox.bottom) <= decoded.line.lineHeight * 0.15,
+        )
+    }
+
+    @Test
     fun readerHandlesDefinitions() {
         val strokes = expressionStrokes("m=7.8")
         val base = MathInkReader.analyse(strokes)
