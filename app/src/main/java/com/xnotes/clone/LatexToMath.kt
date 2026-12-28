@@ -14,6 +14,7 @@ object LatexToMath {
         var s = latex.trim()
         // Strip math delimiters and invisible spacing commands.
         s = s.replace("$$", "").replace("$", "")
+        s = s.replace("\\[", "").replace("\\]", "")
         s = s.replace(Regex("""\\(left|right|middle)\s*"""), "")
         s = s.replace(Regex("""\\(big|Big|bigg|Bigg)\s*"""), "")
         s = s.replace(Regex("""\\(quad|qquad|!|,|;|:|enspace|thinspace)\s*"""), "")

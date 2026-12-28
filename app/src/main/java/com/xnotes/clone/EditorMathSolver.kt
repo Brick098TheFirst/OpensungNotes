@@ -135,20 +135,17 @@ private fun readAndSolve(
     processed: List<List<Stroke>>,
 ): SolveRead? {
     val lineStrokes = MathInkReader.collectLine(strokes, trigger, excluded)
-    val base = MathInkReader.analyse(lineStrokes) ?: return null
+    val base = MathInkReader.analyse(lineStrokes)
+        ?: MathInkReader.analyseTrailingEquals(lineStrokes, trigger)
+        ?: return null
     val equalsStrokes = base.glyphs[base.equalsIndex].strokes
     if (isProcessed(processed, equalsStrokes)) return null
     val equalsGlyph = base.glyphs[base.equalsIndex]
 
-    // 1. Dedicated handwritten-maths OCR (bundled pix2text-mfr, or an installed math
-    //    model). This is trained on handwritten formulas and is much more accurate on
-    //    numbers and operators than the per-symbol fallback below.
-    for (plain in mathOcrReadings(context, base, mathModel)) {
-        val outcome = MathSolver.solveLine(plain, constants)
-        if (outcome is MathSolver.Outcome.Failed) continue
-        val decoded = MathInkReader.decodedFromPlain(base, MathSolver.clean(plain)) ?: continue
-        return SolveRead(decoded, equalsGlyph, outcome)
-    }
+    // 1. Dedicated handwritten-maths OCR (bundled TexTeller + pix2text-mfr, or any
+    //    installed math model). These are trained on handwritten formulas and are far
+    //    more accurate on numbers and operators than the per-symbol fallback below.
+    solveWithMathOcr(context, base, mathModel, constants, equalsGlyph)?.let { return it }
 
     // 2. Per-symbol ML Kit / template reader, then whole-line ML Kit fallback.
     val recognizer = buildRecognizer(ocrLanguage)
@@ -181,12 +178,39 @@ private fun readAndSolve(
 }
 
 /**
- * Readings from the dedicated handwritten-maths OCR: the bundled pix2text-mfr model (or
- * another model the user installed). Returns plain infix candidates including '='.
+ * Tries the dedicated handwritten-maths OCR models in accuracy order: the bundled
+ * TexTeller first, then pix2text-mfr (also bundled), then another installed model.
+ * A model that fails to load or returns no valid solve simply falls through to the next.
  */
-private fun mathOcrReadings(context: Context, base: MathInkReader.Line, preferred: String): List<String> {
-    runCatching { MathOcr.ensureBundled(context) }
-    val model = pickMathModel(context, preferred) ?: return emptyList()
+private fun solveWithMathOcr(
+    context: Context,
+    base: MathInkReader.Line,
+    preferred: String,
+    constants: Map<String, Double>,
+    equalsGlyph: MathInkReader.Glyph,
+): SolveRead? {
+    runCatching { MathOcr.ensureBundled(context, MathOcr.RECOMMENDED_MODEL) }
+    runCatching { MathOcr.ensureBundled(context, MathOcr.DEFAULT_MODEL) }
+    val order = listOf(MathOcr.RECOMMENDED_MODEL, preferred, MathOcr.DEFAULT_MODEL, "pp-formulanet-l")
+        .filter { it.isNotBlank() && it != MathOcr.CUSTOM_LLM }
+        .distinct()
+    for (model in order) {
+        if (!runCatching { MathOcr.isInstalled(context, model) }.getOrDefault(false)) continue
+        for (plain in mathOcrReadingsForModel(context, model, base)) {
+            val outcome = MathSolver.solveLine(plain, constants)
+            if (outcome is MathSolver.Outcome.Failed) continue
+            val decoded = MathInkReader.decodedFromPlain(base, MathSolver.clean(plain)) ?: continue
+            return SolveRead(decoded, equalsGlyph, outcome)
+        }
+    }
+    return null
+}
+
+/**
+ * Readings from one dedicated handwritten-maths OCR model. Returns plain infix
+ * candidates including '='.
+ */
+private fun mathOcrReadingsForModel(context: Context, model: String, base: MathInkReader.Line): List<String> {
     val eq = base.equalsIndex
     val leftStrokes = base.glyphs.take(eq).flatMap { it.strokes }
     val rightStrokes = base.glyphs.drop(eq + 1).flatMap { it.strokes }
@@ -218,15 +242,6 @@ private fun mathOcrReadings(context: Context, base: MathInkReader.Line, preferre
         for (l in left) for (r in right) out.add("$l=$r")
     }
     return out.toList()
-}
-
-private fun pickMathModel(context: Context, preferred: String): String? {
-    val order = listOf(preferred, MathOcr.RECOMMENDED_MODEL, MathOcr.DEFAULT_MODEL, "pp-formulanet-l")
-        .filter { it.isNotBlank() && it != MathOcr.CUSTOM_LLM }
-        .distinct()
-    return order.firstOrNull { id ->
-        runCatching { MathOcr.isInstalled(context, id) }.getOrDefault(false)
-    }
 }
 
 private fun isProcessed(processed: List<List<Stroke>>, strokes: List<Stroke>): Boolean =

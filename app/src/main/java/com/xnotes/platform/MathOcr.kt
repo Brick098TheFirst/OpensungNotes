@@ -138,7 +138,15 @@ object MathOcr {
     fun ensureBundled(context: Context, id: String = DEFAULT_MODEL): Boolean {
         val app = context.applicationContext
         if (installed(app, id) != null) return true
+        // The bundled release manifest sits beside the asset files; fall back to the
+        // older catalog manifest for builds without the generated model folder.
         val manifest = runCatching {
+            MathModel.parse(
+                JSONObject(
+                    app.assets.open("math/models/$id/model.json").bufferedReader().use { it.readText() },
+                ),
+            )
+        }.getOrNull() ?: runCatching {
             MathModel.parse(JSONObject(app.assets.open("math/$id.json").bufferedReader().use { it.readText() }))
         }.getOrNull() ?: return false
         val dir = modelDir(app, id)

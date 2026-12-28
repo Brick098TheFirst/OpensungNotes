@@ -89,7 +89,7 @@ internal object MathInkReader {
 
         // Contiguous horizontal cluster containing the trigger: start with its box and
         // repeatedly absorb symbols whose gap is smaller than a word space.
-        val gapLimit = max(lineHeight * 1.15, 24.0)
+        val gapLimit = max(lineHeight * 1.35, 28.0)
         val cluster = ArrayList<Stroke>()
         cluster.add(trigger)
         var left = triggerBox.left
@@ -124,7 +124,6 @@ internal object MathInkReader {
         // then the line height is refined from the grouped glyphs.
         val roughHeight = strokes.maxOf { sampleBox(listOf(it)).h }.coerceAtLeast(6.0)
         val groups = segmentSymbols(strokes, roughHeight)
-            .map { group -> group.sortedBy { MathHandwriting.sampleBox(listOf(it)).centerX } }
             .sortedBy { groupBox(it).centerX }
         if (groups.isEmpty()) return null
         val lineHeight = estimateLineHeight(groups)
@@ -142,6 +141,73 @@ internal object MathInkReader {
         // If several pairs look like '=', keep the one that makes the most sense: the
         // last one is the usual equation terminator.
         return Line(lineHeight, glyphs, equalsIndex, strokes)
+    }
+
+    /**
+     * Lenient fallback for a trailing '=' that the strict geometry missed: if [trigger]
+     * and another stroke look like two horizontal bars stacked as '=', build the same
+     * [Line] around the rest of the expression. The expensive OCR then reads the raw
+     * ink directly, so wavy bars or unusual spacing no longer prevent solving.
+     */
+    fun analyseTrailingEquals(strokes: List<Stroke>, trigger: Stroke): Line? {
+        if (strokes.size < 3 || trigger.sampleCount == 0) return null
+        val roughHeight = strokes.maxOf { sampleBox(listOf(it)).h }.coerceAtLeast(6.0)
+        val tb = sampleBox(listOf(trigger))
+        if (!barLike(tb, roughHeight)) return null
+        var partner: Stroke? = null
+        var bestScore = Double.MAX_VALUE
+        for (s in strokes) {
+            if (s === trigger || s.sampleCount == 0) continue
+            val b = sampleBox(listOf(s))
+            if (!barLike(b, roughHeight)) continue
+            val overlap = min(tb.right, b.right) - max(tb.left, b.left)
+            val minW = min(tb.w, b.w)
+            val maxW = max(tb.w, b.w)
+            if (minW <= 0.0 || overlap < 0.25 * minW) continue
+            val centre = abs(tb.centerX - b.centerX)
+            if (centre > 0.55 * maxW) continue
+            val vGap = max(tb.top, b.top) - min(tb.bottom, b.bottom)
+            if (vGap < -roughHeight * 0.15 || vGap > roughHeight * 0.8) continue
+            val score = centre + abs(vGap)
+            if (score < bestScore) {
+                bestScore = score
+                partner = s
+            }
+        }
+        if (partner == null) return null
+        val p = partner
+        val equalsStrokes = listOf(p, trigger)
+        val expression = strokes.filter { it !== p && it !== trigger }
+        if (expression.isEmpty()) return null
+        val groups = segmentSymbols(expression, roughHeight)
+            .sortedBy { groupBox(it).centerX }
+        if (groups.isEmpty()) return null
+        val lineHeight = estimateLineHeight(groups + listOf(equalsStrokes))
+        val glyphs = groups.map { group ->
+            Glyph(
+                strokes = group,
+                bounds = groupBox(group),
+                candidates = geometryCandidates(group, lineHeight),
+                equals = false,
+            )
+        }.toMutableList()
+        val equalsBounds = groupBox(equalsStrokes)
+        glyphs.add(
+            Glyph(
+                strokes = equalsStrokes,
+                bounds = equalsBounds,
+                candidates = listOf(Candidate("=", 1.0)),
+                equals = true,
+            ),
+        )
+        return Line(lineHeight, glyphs, glyphs.lastIndex, strokes)
+    }
+
+    private fun barLike(b: Rect, lineHeight: Double): Boolean {
+        // A roughly horizontal stroke, generous enough for wobbly handwritten bars.
+        return b.w >= max(0.14 * lineHeight, 8.0) &&
+            b.h <= max(0.45 * lineHeight, 6.0) &&
+            b.w >= 1.1 * b.h
     }
 
     /** Add template and ML Kit candidates to the geometric ones. */
@@ -300,7 +366,7 @@ internal object MathInkReader {
             val overlap = min(b1.right, b2.right) - max(b1.left, b2.left)
             val minW = min(b1.w, b2.w)
             val vGap = max(b1.top, b2.top) - min(b1.bottom, b2.bottom)
-            if (minW > 0.0 && overlap >= 0.45 * minW && vGap > -1.0 && vGap <= 0.45 * lineHeight) {
+            if (minW > 0.0 && overlap >= 0.35 * minW && vGap > -2.0 && vGap <= 0.62 * lineHeight) {
                 out.add(Candidate("=", 0.99))
             }
         }
@@ -532,10 +598,10 @@ internal object MathInkReader {
                     val minW = min(ba.w, bb.w)
                     val maxW = max(ba.w, bb.w)
                     val vGap = max(ba.top, bb.top) - min(ba.bottom, bb.bottom)
-                    val widthOk = minW > 0.0 && maxW / minW <= 2.3
-                    val centreOk = abs(ba.centerX - bb.centerX) <= 0.35 * maxW
-                    if (widthOk && centreOk && overlap >= 0.5 * minW &&
-                        vGap > 0.0 && vGap <= 0.38 * lineHeight
+                    val widthOk = minW > 0.0 && maxW / minW <= 2.8
+                    val centreOk = abs(ba.centerX - bb.centerX) <= 0.45 * maxW
+                    if (widthOk && centreOk && overlap >= 0.35 * minW &&
+                        vGap > -1.0 && vGap <= 0.62 * lineHeight
                     ) {
                         groups[a] = (ga + gb).toMutableList()
                         groups.removeAt(b)
@@ -655,8 +721,9 @@ internal object MathInkReader {
     }
 
     private fun isFlatBar(stroke: Stroke, box: Rect, lineHeight: Double): Boolean {
-        val flatness = max(0.135 * lineHeight, 2.2)
-        return box.h <= flatness && box.w >= max(3.2 * box.h, 0.16 * lineHeight)
+        // Deliberately generous: real handwritten equals bars often waver a few pixels.
+        val flatness = max(0.22 * lineHeight, 3.2)
+        return box.h <= flatness && box.w >= max(2.2 * box.h, 0.12 * lineHeight)
     }
 
     private fun isDotLike(stroke: Stroke, box: Rect, lineHeight: Double): Boolean {
