@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -40,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -101,6 +103,11 @@ internal fun SettingsButton(
 ) {
     // Pinned, the panel lets the page be used and only the gear or Back closes it.
     BackHandler(enabled = open && pinned) { onOpen(false) }
+    // Screens narrower than the panel (360 dp phones) keep a small screen inset instead of
+    // clipping the rounded sheet flush against both display edges.
+    val panelWidth = (LocalConfiguration.current.screenWidthDp.dp - 24.dp)
+        .coerceAtMost(PANEL_WIDTH)
+        .coerceAtLeast(240.dp)
     Box {
         ToolbarIcon(icon, label, active = open) { onOpen(!open) }
         DropdownMenu(
@@ -113,7 +120,7 @@ internal fun SettingsButton(
         ) {
             // Sized text keeps material's 24sp line otherwise, which the panel's fixed rows and tiles clip.
             ProvideTextStyle(LocalTextStyle.current.copy(lineHeight = 1.3.em)) {
-                Column(Modifier.width(PANEL_WIDTH).padding(horizontal = 12.dp, vertical = 4.dp), content = content)
+                Column(Modifier.width(panelWidth).padding(horizontal = 12.dp, vertical = 4.dp), content = content)
             }
         }
     }
@@ -184,7 +191,7 @@ internal fun PanelHeader(title: String, onBack: () -> Unit, onReset: (() -> Unit
 @Composable
 internal fun PanelCaption(text: String, modifier: Modifier = Modifier, end: (@Composable RowScope.() -> Unit)? = null) {
     Row(
-        modifier.fillMaxWidth().height(20.dp).padding(horizontal = 4.dp),
+        modifier.fillMaxWidth().heightIn(min = 20.dp).padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(

@@ -1,10 +1,16 @@
 name: Build APK
 
 on:
+  push:
+  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -33,7 +39,7 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: .ccache
-          key: ccache-debug-${{ github.run_id }}
+          key: ccache-debug-${{ hashFiles('gradle/libs.versions.toml', '**/*.gradle.kts', 'app/src/main/cpp/**') }}
           restore-keys: ccache-debug-
 
       - name: Build GitHub debug APK

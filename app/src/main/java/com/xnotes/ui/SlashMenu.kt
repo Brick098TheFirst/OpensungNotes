@@ -62,9 +62,15 @@ fun SlashMenu(editor: Editor) {
     val menuWidth = with(density) { MENU_WIDTH.toPx() }
     val gap = with(density) { 6.dp.toPx() }
     val viewport = editor.viewportSize()
-    // Under the caret when it fits, over it when the keyboard has eaten the bottom.
+    // Under the caret when it fits, over it when the keyboard has eaten the bottom; if neither
+    // side fits, keep the capped menu inside the viewport rather than over the caret.
     val below = anchor.bottom.toFloat() + gap
-    val y = if (below + menuHeight <= viewport.y) below else (anchor.top.toFloat() - menuHeight - gap)
+    val above = anchor.top.toFloat() - menuHeight - gap
+    val y = when {
+        below + menuHeight <= viewport.y -> below
+        above >= 0f -> above
+        else -> (viewport.y.toFloat() - menuHeight).coerceAtLeast(0f)
+    }
     val x = anchor.left.toFloat().coerceIn(0f, (viewport.x.toFloat() - menuWidth).coerceAtLeast(0f))
     val armed = editor.slashArmed(query, entries)
     val scroll = rememberScrollState()
@@ -82,7 +88,7 @@ fun SlashMenu(editor: Editor) {
 
     Column(
         modifier = Modifier
-            .offset(with(density) { x.toDp() }, with(density) { y.coerceAtLeast(0f).toDp() })
+            .offset(with(density) { x.toDp() }, with(density) { y.toDp() })
             .width(MENU_WIDTH)
             .heightIn(max = ROW_HEIGHT * VISIBLE_ROWS + 8.dp)
             .floatingBar()
@@ -175,20 +181,31 @@ fun EmojiMenu(editor: Editor) {
     val anchor = editor.slashAnchor() ?: return
     val palette = LocalPalette.current
     val density = LocalDensity.current
-    val menuHeight = with(density) { (ROW_HEIGHT * matches.size + 8.dp).toPx() }
+    val visibleRows = minOf(matches.size, VISIBLE_ROWS)
+    val menuHeight = with(density) { (ROW_HEIGHT * visibleRows + 8.dp).toPx() }
     val menuWidth = with(density) { MENU_WIDTH.toPx() }
     val gap = with(density) { 6.dp.toPx() }
     val viewport = editor.viewportSize()
     val below = anchor.bottom.toFloat() + gap
-    val y = if (below + menuHeight <= viewport.y) below else (anchor.top.toFloat() - menuHeight - gap)
+    val above = anchor.top.toFloat() - menuHeight - gap
+    // Under the caret when it fits, over it when the keyboard has eaten the bottom; if neither
+    // side has room, keep the whole (capped, scrollable) menu inside the viewport instead of
+    // dropping it across the caret text.
+    val y = when {
+        below + menuHeight <= viewport.y -> below
+        above >= 0f -> above
+        else -> (viewport.y.toFloat() - menuHeight - gap).coerceIn(0f, (viewport.y.toFloat() - menuHeight).coerceAtLeast(0f))
+    }
     val x = anchor.left.toFloat().coerceIn(0f, (viewport.x.toFloat() - menuWidth).coerceAtLeast(0f))
     val armed = editor.emojiSelected.takeIf { it in matches.indices } ?: 0
     Column(
         modifier = Modifier
-            .offset(with(density) { x.toDp() }, with(density) { y.coerceAtLeast(0f).toDp() })
+            .offset(with(density) { x.toDp() }, with(density) { y.toDp() })
             .width(MENU_WIDTH)
+            .heightIn(max = ROW_HEIGHT * VISIBLE_ROWS + 8.dp)
             .floatingBar()
-            .padding(vertical = 4.dp),
+            .padding(vertical = 4.dp)
+            .verticalScroll(rememberScrollState()),
     ) {
         for ((i, match) in matches.withIndex()) {
             val (name, emoji) = match

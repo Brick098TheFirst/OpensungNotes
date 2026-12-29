@@ -67,18 +67,22 @@ fun BoxScope.CanvasToastPill(host: ToastHost) {
             visible = false
         }
     }
-    AnimatedVisibility(
-        visible = visible,
-        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp),
-        enter = fadeIn(),
-        exit = fadeOut(),
-    ) {
-        Text(
-            text = shown ?: "",
-            color = palette.text.toComposeColor(),
-            fontSize = 13.sp,
-            modifier = Modifier.toastPill(palette),
-        )
+    // Stay clear of a bottom toolbar/tab strip: the same cover padding the pencilcase and
+    // zoom bar use keeps the pill above a band or floating bar docked at the bottom.
+    Box(Modifier.matchParentSize().padding(LocalToolbarCover.current)) {
+        AnimatedVisibility(
+            visible = visible,
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp),
+            enter = fadeIn(),
+            exit = fadeOut(),
+        ) {
+            Text(
+                text = shown ?: "",
+                color = palette.text.toComposeColor(),
+                fontSize = 13.sp,
+                modifier = Modifier.toastPill(palette),
+            )
+        }
     }
 }
 

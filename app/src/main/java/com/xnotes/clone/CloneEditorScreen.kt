@@ -21,7 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
@@ -42,6 +42,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -319,18 +320,22 @@ internal fun CloneEditorScreen(
         }
     }
 
+    val searchPanelWidth = minOf(320f, LocalConfiguration.current.screenWidthDp * 0.92f).dp
+    CloneText {
     Box(
         Modifier
             .fillMaxSize()
             .background(tokens.home)
-            .windowInsetsPadding(WindowInsets.systemBars)
+            .windowInsetsPadding(WindowInsets.safeDrawing)
             .focusRequester(focusRequester)
             .focusable()
             .onPreviewKeyEvent { key ->
                 key.type == KeyEventType.KeyDown && !editor.panelFieldFocused && editor.handleKeyDown(key.nativeKeyEvent)
             },
     ) {
-        Column(Modifier.fillMaxSize().imePadding()) {
+        // The canvas keeps its full height when the keyboard opens; only transient overlays
+        // move with the IME instead of shrinking the document to a sliver in landscape.
+        Column(Modifier.fillMaxSize()) {
             CloneEditorTopBar(
                 editor = editor,
                 tokens = tokens,
@@ -402,8 +407,10 @@ internal fun CloneEditorScreen(
                 }
                 if (searchOpen && !canvas) {
                     Surface(
-                        modifier = Modifier.align(Alignment.TopEnd).width(320.dp).fillMaxHeight(),
+                        modifier = Modifier.align(Alignment.TopEnd).width(searchPanelWidth).fillMaxHeight(),
                         color = tokens.home,
+                        tonalElevation = 3.dp,
+                        shadowElevation = 8.dp,
                     ) {
                         Column(Modifier.fillMaxSize()) {
                             Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -419,7 +426,7 @@ internal fun CloneEditorScreen(
                 }
                 if (editor.mathSolverWorking) {
                     Surface(
-                        modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp).zIndex(4f),
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 76.dp).zIndex(4f),
                         color = tokens.chrome,
                         shape = RoundedCornerShape(12.dp),
                         tonalElevation = 2.dp,
@@ -448,7 +455,7 @@ internal fun CloneEditorScreen(
 
         message?.let { text ->
             Surface(
-                modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp).zIndex(5f),
+                modifier = Modifier.align(Alignment.BottomCenter).imePadding().padding(16.dp).zIndex(5f),
                 color = tokens.chrome,
                 shape = RoundedCornerShape(12.dp),
                 tonalElevation = 2.dp,
@@ -475,9 +482,19 @@ internal fun CloneEditorScreen(
                         CloneSymbolButton(CloneSymbols.DELETE, stringResource(R.string.clone_delete_page), { editor.deleteCurrentPage() }, tint = tokens.text)
                     }
                     Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        CloneSymbolButton(CloneSymbols.FIT_SCREEN, stringResource(R.string.clone_fit_page), { editor.fitPage() }, tint = tokens.text)
-                        CloneSymbolButton(CloneSymbols.FIT_SCREEN, stringResource(R.string.clone_fit_width), { editor.fitWidth() }, tint = tokens.text)
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        CloneTextButton(
+                            label = stringResource(R.string.clone_fit_page),
+                            tokens = tokens,
+                            contentColor = tokens.text,
+                            onClick = { editor.fitPage() },
+                        )
+                        CloneTextButton(
+                            label = stringResource(R.string.clone_fit_width),
+                            tokens = tokens,
+                            contentColor = tokens.text,
+                            onClick = { editor.fitWidth() },
+                        )
                     }
                 }
             },
@@ -512,7 +529,7 @@ internal fun CloneEditorScreen(
             },
         )
     }
-
+    }
 }
 
 @Composable

@@ -328,7 +328,7 @@ fun PreferencesPane(
     Column(Modifier.weight(1f).fillMaxHeight().then(if (ownSidebar && !hosted) Modifier.padding(start = 16.dp, top = 4.dp, bottom = 12.dp) else Modifier)) {
         // Leading button inline with the title, at a constant row height so toggling the sidebar never
         // shifts the settings below: a back arrow to Home on compact, else a hamburger when hidden.
-        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
             val open = category
             if (toolbarSub != null) {
                 IconButton(onClick = { toolbarSub = null }) {
@@ -1115,7 +1115,9 @@ internal fun ColorCodeMenuContent(onBack: (() -> Unit)? = null, onPick: (Rgba?) 
         onClick = { onPick(null) },
         leadingIcon = { Box(Modifier.size(18.dp).border(1.5.dp, palette.textDim.toComposeColor(), CircleShape)) },
     )
-    Box(Modifier.padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 4.dp)) { FullSwatchGrid { onPick(it) } }
+    // 13 × 18 dp + 12 × 2 dp cells = 258 dp; the 280 dp tabs menu leaves 264 dp inside its
+    // page padding, so keep the inset to 2 dp or the last hue column is clipped off.
+    Box(Modifier.padding(horizontal = 2.dp, vertical = 4.dp)) { FullSwatchGrid { onPick(it) } }
 }
 
 /**

@@ -50,6 +50,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -1175,18 +1176,25 @@ fun ScreenshotMenu(editor: Editor, onShare: (java.io.File) -> Unit) {
     val density = LocalDensity.current
 
     val barHeightPx = with(density) { 44.dp.toPx() }
-    val barWidthPx = with(density) { 270.dp.toPx() }
+    val margin = with(density) { 8.dp.toPx() }
     val gap = with(density) { 10.dp.toPx() }
+    // The row's width depends on the translated "Copy as image" label; measure it after the
+    // first layout so the bar stays centred and clamped on screen in every locale.
+    var measuredWidthPx by remember { mutableStateOf(0) }
+    val barWidthPx = if (measuredWidthPx > 0) measuredWidthPx.toFloat() else with(density) { 270.dp.toPx() }
     val centerX = ((rect.left + rect.right) / 2.0).toFloat()
-    val xPx = (centerX - barWidthPx / 2f).coerceAtLeast(with(density) { 8.dp.toPx() })
-    val yPx = if (rect.top.toFloat() - barHeightPx - gap > 0f) {
+    val maxX = (editor.state.viewportW - barWidthPx - margin).coerceAtLeast(margin)
+    val xPx = (centerX - barWidthPx / 2f).coerceIn(margin, maxX)
+    val maxY = (editor.state.viewportH - barHeightPx - margin).coerceAtLeast(margin)
+    val yPx = (if (rect.top.toFloat() - barHeightPx - gap > 0f) {
         rect.top.toFloat() - barHeightPx - gap
     } else {
         rect.bottom.toFloat() + gap
-    }
+    }).coerceIn(margin, maxY)
     Row(
         modifier = Modifier
             .offset(with(density) { xPx.toDp() }, with(density) { yPx.toDp() })
+            .onSizeChanged { measuredWidthPx = it.width }
             .floatingBar()
             .padding(horizontal = BAR_END),
         verticalAlignment = Alignment.CenterVertically,
@@ -1301,16 +1309,19 @@ fun FlowEditMenu(editor: Editor) {
     val barHeightPx = with(density) { 48.dp.toPx() }
     val barWidthPx = with(density) { (4 * 46 + 8).dp.toPx() }
     val gap = with(density) { 10.dp.toPx() }
+    val margin = with(density) { 8.dp.toPx() }
     // When pushed below the selection, also clear the teardrop handles hanging there.
     val handleClearance = with(density) { (2 * com.xnotes.canvas.TextHandles.RADIUS_DP).dp.toPx() }
     val centerX = ((rect.left + rect.right) / 2.0).toFloat()
-    val xPx = (centerX - barWidthPx / 2f).coerceAtLeast(with(density) { 8.dp.toPx() })
+    val maxX = (editor.state.viewportW - barWidthPx - margin).coerceAtLeast(margin)
+    val xPx = (centerX - barWidthPx / 2f).coerceIn(margin, maxX)
     val barAbove = rect.top.toFloat() - barHeightPx - gap > 0f
-    val yPx = if (barAbove) {
+    val maxY = (editor.state.viewportH - barHeightPx - margin).coerceAtLeast(margin)
+    val yPx = (if (barAbove) {
         rect.top.toFloat() - barHeightPx - gap
     } else {
         rect.bottom.toFloat() + handleClearance + gap
-    }
+    }).coerceIn(margin, maxY)
 
     CompositionLocalProvider(LocalTipSide provides tipSideFor(barAbove)) {
         Row(
@@ -1375,7 +1386,8 @@ fun PdfSelectionMenu(editor: Editor) {
     // When pushed below the selection, also clear the teardrop handles hanging there.
     val handleClearance = with(density) { (2 * com.xnotes.canvas.TextHandles.RADIUS_DP).dp.toPx() }
     val centerX = ((rect.left + rect.right) / 2.0).toFloat()
-    val xPx = (centerX - barWidthPx / 2f).coerceAtLeast(margin)
+    val maxX = (editor.state.viewportW - barWidthPx - margin).coerceAtLeast(margin)
+    val xPx = (centerX - barWidthPx / 2f).coerceIn(margin, maxX)
     val above = rect.top.toFloat() - barHeightPx - gap
     val below = rect.bottom.toFloat() + handleClearance + gap
     // A selection taller than the view leaves no room either side: keep the bar on screen.
@@ -1420,6 +1432,7 @@ fun PdfSelectionMenu(editor: Editor) {
  * Delete, and Open link when the tap was on a link. Placed like the selection bar, by the markup.
  * On a read-only note it keeps only Copy and Open link.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MarkupMenu(editor: Editor) {
     val menu = editor.markupMenu ?: return
@@ -1434,7 +1447,8 @@ fun MarkupMenu(editor: Editor) {
     val gap = with(density) { 10.dp.toPx() }
     val margin = with(density) { 8.dp.toPx() }
     val rect = menu.anchor
-    val xPx = (((rect.left + rect.right) / 2.0).toFloat() - barWidthPx / 2f).coerceAtLeast(margin)
+    val maxX = (editor.state.viewportW - barWidthPx - margin).coerceAtLeast(margin)
+    val xPx = (((rect.left + rect.right) / 2.0).toFloat() - barWidthPx / 2f).coerceIn(margin, maxX)
     val above = rect.top.toFloat() - barHeightPx - gap
     val maxY = (editor.state.viewportH - barHeightPx - margin).coerceAtLeast(margin)
     val yPx = (if (above > 0f) above else rect.bottom.toFloat() + gap).coerceIn(margin, maxY)
@@ -1457,7 +1471,13 @@ fun MarkupMenu(editor: Editor) {
                     }
                 }
                 DropdownMenu(expanded = colorsOpen, onDismissRequest = { colorsOpen = false }, properties = PopupProperties(focusable = false)) {
-                    Row(Modifier.padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    // Up to 15 toolbar swatches: wrap onto a second row instead of pushing the
+                    // trailing swatches past the popup window's edge.
+                    FlowRow(
+                        Modifier.widthIn(max = 300.dp).padding(horizontal = 8.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
                         editor.toolbarColors.take(editor.toolbarColorCount).forEach { c ->
                             MarkupDot(c.toComposeColor(), active = c.r == m.color.r && c.g == m.color.g && c.b == m.color.b) {
                                 colorsOpen = false
@@ -1586,8 +1606,10 @@ private fun tableBarRect(editor: Editor, table: com.xnotes.core.text.FlowTable, 
     val h = with(density) { 48.dp.toPx() }
     val margin = with(density) { 8.dp.toPx() }
     val gap = with(density) { 10.dp.toPx() }
-    val x = (((t.left + t.right) / 2.0).toFloat() - w / 2f).coerceAtLeast(margin)
-    val y = (t.top.toFloat() - h - gap).coerceAtLeast(margin)
+    val maxX = (editor.state.viewportW - w - margin).coerceAtLeast(margin)
+    val x = (((t.left + t.right) / 2.0).toFloat() - w / 2f).coerceIn(margin, maxX)
+    val maxY = (editor.state.viewportH - h - margin).coerceAtLeast(margin)
+    val y = (t.top.toFloat() - h - gap).coerceIn(margin, maxY)
     return androidx.compose.ui.geometry.Rect(x, y, x + w, y + h)
 }
 

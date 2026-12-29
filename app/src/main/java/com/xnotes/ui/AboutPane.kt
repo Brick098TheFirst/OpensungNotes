@@ -159,7 +159,8 @@ private class AboutLink(val icon: ImageVector, val label: String, val detail: St
 private fun LinkCard(title: String?, vararg links: AboutLink) {
     val palette = LocalPalette.current
     PrefCard(title, spacing = 0.dp, vertical = 4.dp) {
-        links.forEach { link ->
+        links.forEachIndexed { index, link ->
+            if (index > 0) CardDivider()
             Row(
                 Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable(role = Role.Button, onClick = link.onClick).padding(vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,

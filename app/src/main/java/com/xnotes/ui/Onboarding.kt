@@ -309,7 +309,7 @@ fun Onboarding(editor: Editor) {
                 }
                 // The welcome page answers with its own two buttons.
                 if (step != OnboardingStep.WELCOME) Row(
-                    Modifier.fillMaxWidth().padding(start = 12.dp, end = 24.dp, top = 12.dp, bottom = 16.dp),
+                    Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {

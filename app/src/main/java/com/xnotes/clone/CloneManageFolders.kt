@@ -3,6 +3,7 @@ package com.xnotes.clone
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -54,6 +57,7 @@ internal fun CloneManageFolders(
     onColor: (BrowseEntry, Rgba?) -> Unit,
 ) {
     var colourFolder by remember { mutableStateOf<BrowseEntry?>(null) }
+    CloneText {
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
         Row(
             Modifier.fillMaxWidth().height(64.dp),
@@ -69,13 +73,13 @@ internal fun CloneManageFolders(
             Text(
                 stringResource(R.string.clone_manage_folders),
                 color = tokens.text,
-                fontSize = 24.sp,
+                fontSize = 22.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f).padding(end = 4.dp),
             )
-            TextButton(onClick = onNewFolder) {
+            TextButton(onClick = onNewFolder, contentPadding = PaddingValues(horizontal = 8.dp)) {
                 Text(stringResource(R.string.clone_new_folder), color = tokens.accent)
             }
         }
@@ -94,8 +98,9 @@ internal fun CloneManageFolders(
                 )
             }
         } else {
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
             LazyColumn(
-                Modifier.weight(1f).fillMaxWidth(),
+                Modifier.widthIn(max = 720.dp).fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp),
             ) {
@@ -125,8 +130,9 @@ internal fun CloneManageFolders(
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier
                                         .weight(1f)
-                                        .padding(horizontal = 12.dp)
-                                        .clickable { onOpenFolder(folder) },
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable { onOpenFolder(folder) }
+                                        .padding(horizontal = 12.dp, vertical = 4.dp),
                                 )
                                 Text(
                                     counts[folder.documentUri]?.toString().orEmpty(),
@@ -142,26 +148,29 @@ internal fun CloneManageFolders(
                                         onClick = { onColor(folder, Rgba.fromArgb(color.toArgb())) },
                                     )
                                 }
-                                Spacer(Modifier.weight(1f))
-                                CloneSymbolButton(
-                                    CloneSymbols.PALETTE,
-                                    stringResource(R.string.colour_code),
-                                    { colourFolder = folder },
-                                    tint = tokens.accent,
-                                    size = 36.dp,
-                                    iconSize = 20.dp,
-                                )
                             }
-                            Row {
-                                TextButton(onClick = { colourFolder = folder }) {
-                                    Text(stringResource(R.string.colour_code), color = tokens.accent)
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Box {
+                                    TextButton(onClick = { colourFolder = folder }, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                                        Text(stringResource(R.string.colour_code), color = tokens.accent)
+                                    }
+                                    if (colourFolder?.documentUri == folder.documentUri) {
+                                        PageColorGridPopup(
+                                            initial = folder.color,
+                                            onDismiss = { colourFolder = null },
+                                            onPick = { color ->
+                                                onColor(folder, color)
+                                                colourFolder = null
+                                            },
+                                        )
+                                    }
                                 }
                                 Spacer(Modifier.weight(1f))
-                                TextButton(onClick = { onColor(folder, null) }) {
+                                TextButton(onClick = { onColor(folder, null) }, contentPadding = PaddingValues(horizontal = 8.dp)) {
                                     Text(stringResource(R.string.none), color = tokens.muted)
                                 }
                             }
-                            Row {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                                 TextButton(onClick = { onRename(folder) }) {
                                     Text(stringResource(R.string.clone_rename), color = tokens.text)
                                 }
@@ -173,16 +182,8 @@ internal fun CloneManageFolders(
                     }
                 }
             }
+            }
         }
     }
-    colourFolder?.let { folder ->
-        PageColorGridPopup(
-            initial = folder.color,
-            onDismiss = { colourFolder = null },
-            onPick = { color ->
-                onColor(folder, color)
-                colourFolder = null
-            },
-        )
     }
 }
