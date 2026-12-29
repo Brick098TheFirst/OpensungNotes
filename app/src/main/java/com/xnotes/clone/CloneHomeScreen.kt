@@ -13,6 +13,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -39,10 +40,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedTextField
@@ -482,6 +480,8 @@ internal fun CloneHomeScreen(
         ) {
             CloneHomeDrawer(
                 tokens = tokens,
+                destination = destination,
+                homeMode = homeMode,
                 onHome = { showHomeMode(CloneHomeMode.FOLDERS) },
                 onAllNotes = { showHomeMode(CloneHomeMode.ALL_NOTES) },
                 onFavorites = { showHomeMode(CloneHomeMode.FAVORITES) },
@@ -497,6 +497,8 @@ internal fun CloneHomeScreen(
                 modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp).zIndex(5f),
                 color = tokens.chrome,
                 shape = RoundedCornerShape(12.dp),
+                tonalElevation = 2.dp,
+                shadowElevation = 4.dp,
             ) {
                 Text(text, color = tokens.onChrome, modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
             }
@@ -505,8 +507,9 @@ internal fun CloneHomeScreen(
 
     nameRequest?.let { request ->
         var value by remember(request) { mutableStateOf(request.initial) }
-        AlertDialog(
+        CloneDialog(
             onDismissRequest = { nameRequest = null },
+            tokens = tokens,
             title = {
                 Text(
                     when (request.kind) {
@@ -522,53 +525,73 @@ internal fun CloneHomeScreen(
                     onValueChange = { value = it },
                     singleLine = true,
                     label = { Text(stringResource(R.string.clone_search_hint)) },
+                    colors = cloneFieldColors(tokens),
                 )
             },
             confirmButton = {
-                TextButton(
+                CloneTextButton(
+                    label = stringResource(R.string.clone_save),
+                    tokens = tokens,
                     enabled = value.isNotBlank() || request.kind == CloneNameKind.NOTE,
                     onClick = { submitName(value) },
-                ) { Text(stringResource(R.string.clone_save)) }
+                )
             },
             dismissButton = {
-                TextButton(onClick = { nameRequest = null }) { Text(stringResource(R.string.clone_cancel)) }
+                CloneTextButton(
+                    label = stringResource(R.string.clone_cancel),
+                    tokens = tokens,
+                    contentColor = tokens.muted,
+                    onClick = { nameRequest = null },
+                )
             },
         )
     }
 
     deleteRequest?.let { entry ->
-        AlertDialog(
+        CloneDialog(
             onDismissRequest = { deleteRequest = null },
+            tokens = tokens,
             title = { Text(stringResource(R.string.clone_delete_confirm)) },
             text = { Text(entry.name) },
             confirmButton = {
-                TextButton(onClick = {
-                    val target = entry
-                    deleteRequest = null
-                    scope.launch {
-                        val ok = withContext(Dispatchers.IO) {
-                            runCatching { editor.deleteDocument(target.documentUri) }.getOrDefault(false)
+                CloneTextButton(
+                    label = stringResource(R.string.clone_delete),
+                    tokens = tokens,
+                    contentColor = tokens.accent,
+                    onClick = {
+                        val target = entry
+                        deleteRequest = null
+                        scope.launch {
+                            val ok = withContext(Dispatchers.IO) {
+                                runCatching { editor.deleteDocument(target.documentUri) }.getOrDefault(false)
+                            }
+                            if (ok) {
+                                val id = runCatching { editor.browseDocId(target.documentUri) }.getOrNull()
+                                if (locations.lastOrNull()?.id == id) locations = locations.dropLast(1)
+                                message = context.getString(R.string.clone_deleted)
+                                reload()
+                            } else {
+                                message = context.getString(R.string.clone_save_failed)
+                            }
                         }
-                        if (ok) {
-                            val id = runCatching { editor.browseDocId(target.documentUri) }.getOrNull()
-                            if (locations.lastOrNull()?.id == id) locations = locations.dropLast(1)
-                            message = context.getString(R.string.clone_deleted)
-                            reload()
-                        } else {
-                            message = context.getString(R.string.clone_save_failed)
-                        }
-                    }
-                }) { Text(stringResource(R.string.clone_delete)) }
+                    },
+                )
             },
             dismissButton = {
-                TextButton(onClick = { deleteRequest = null }) { Text(stringResource(R.string.clone_cancel)) }
+                CloneTextButton(
+                    label = stringResource(R.string.clone_cancel),
+                    tokens = tokens,
+                    contentColor = tokens.muted,
+                    onClick = { deleteRequest = null },
+                )
             },
         )
     }
 
     if (showInfo) {
-        AlertDialog(
+        CloneDialog(
             onDismissRequest = { showInfo = false },
+            tokens = tokens,
             title = { Text(stringResource(R.string.clone_preview_app_name)) },
             text = {
                 Column {
@@ -578,7 +601,11 @@ internal fun CloneHomeScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showInfo = false }) { Text(stringResource(R.string.clone_close)) }
+                CloneTextButton(
+                    label = stringResource(R.string.clone_close),
+                    tokens = tokens,
+                    onClick = { showInfo = false },
+                )
             },
         )
     }
@@ -657,12 +684,12 @@ private fun CloneHomeBody(
             CloneSymbolButton(CloneSymbols.SEARCH, stringResource(R.string.clone_search), onSearch, tint = tokens.text, selected = searchOpen, selectedBackground = tokens.paper)
             Box {
                 CloneSymbolButton(CloneSymbols.MORE_VERT, stringResource(R.string.clone_more), onOverflow, tint = tokens.text)
-                DropdownMenu(expanded = overflowOpen, onDismissRequest = onOverflowDismiss) {
-                    DropdownMenuItem(text = { Text(stringResource(R.string.clone_new_note)) }, onClick = onNewNote)
-                    DropdownMenuItem(text = { Text(stringResource(R.string.clone_new_folder)) }, onClick = onNewFolder)
-                    DropdownMenuItem(text = { Text(stringResource(R.string.clone_import_pdf)) }, onClick = onImportPdf)
-                    HorizontalDivider(color = tokens.border)
-                    DropdownMenuItem(text = { Text(stringResource(R.string.clone_preview_app_name)) }, onClick = onInfo)
+                CloneMenu(expanded = overflowOpen, onDismissRequest = onOverflowDismiss, tokens = tokens) {
+                    CloneMenuItem(stringResource(R.string.clone_new_note), tokens, onClick = onNewNote)
+                    CloneMenuItem(stringResource(R.string.clone_new_folder), tokens, onClick = onNewFolder)
+                    CloneMenuItem(stringResource(R.string.clone_import_pdf), tokens, onClick = onImportPdf)
+                    HorizontalDivider(Modifier.padding(vertical = 4.dp), color = tokens.border)
+                    CloneMenuItem(stringResource(R.string.clone_preview_app_name), tokens, onClick = onInfo)
                 }
             }
         }
@@ -677,6 +704,7 @@ private fun CloneHomeBody(
                 trailingIcon = {
                     CloneSymbolButton(CloneSymbols.CLOSE, stringResource(R.string.clone_close), onSearch, tint = tokens.muted, size = 36.dp, iconSize = 18.dp)
                 },
+                colors = cloneFieldColors(tokens),
             )
         }
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -714,6 +742,7 @@ private fun CloneHomeBody(
                         CloneEntryMenu(
                             entry = folder,
                             expanded = menuEntry == folder,
+                            tokens = tokens,
                             onDismiss = { onMenuEntry(null) },
                             onRename = { onRename(folder) },
                             onDelete = { onDelete(folder) },
@@ -779,6 +808,7 @@ private fun CloneHomeBody(
                             CloneEntryMenu(
                                 entry = note,
                                 expanded = menuEntry == note,
+                                tokens = tokens,
                                 onDismiss = { onMenuEntry(null) },
                                 onRename = { onRename(note) },
                                 onDelete = { onDelete(note) },
@@ -799,10 +829,10 @@ private fun CloneHomeBody(
             ) {
                 CloneSymbol(CloneSymbols.EDIT, color = tokens.onAccent, size = 26.dp)
             }
-            DropdownMenu(expanded = createOpen, onDismissRequest = { onCreateOpen(false) }) {
-                DropdownMenuItem(text = { Text(stringResource(R.string.clone_new_note)) }, onClick = onNewNote)
-                DropdownMenuItem(text = { Text(stringResource(R.string.clone_new_folder)) }, onClick = onNewFolder)
-                DropdownMenuItem(text = { Text(stringResource(R.string.clone_import_pdf)) }, onClick = onImportPdf)
+            CloneMenu(expanded = createOpen, onDismissRequest = { onCreateOpen(false) }, tokens = tokens) {
+                CloneMenuItem(stringResource(R.string.clone_new_note), tokens, onClick = onNewNote)
+                CloneMenuItem(stringResource(R.string.clone_new_folder), tokens, onClick = onNewFolder)
+                CloneMenuItem(stringResource(R.string.clone_import_pdf), tokens, onClick = onImportPdf)
             }
         }
     }
@@ -883,7 +913,12 @@ private fun CloneNoteCard(
     val thumbnail = rememberContentThumb(editor, entry)
     Column(Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)) {
         Box(
-            Modifier.fillMaxWidth().height(154.dp).clip(RoundedCornerShape(12.dp)).background(tokens.paper),
+            Modifier
+                .fillMaxWidth()
+                .height(154.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(tokens.paper)
+                .border(1.dp, tokens.border.copy(alpha = 0.35f), RoundedCornerShape(12.dp)),
             contentAlignment = Alignment.Center,
         ) {
             if (thumbnail != null) {
@@ -913,20 +948,20 @@ private fun CloneNoteCard(
 private fun CloneEntryMenu(
     entry: BrowseEntry,
     expanded: Boolean,
+    tokens: CloneTokens,
     onDismiss: () -> Unit,
     onRename: () -> Unit,
     onDelete: () -> Unit,
     pinned: Boolean = false,
     onPin: (() -> Unit)? = null,
 ) {
-    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
-        DropdownMenuItem(text = { Text(stringResource(R.string.clone_rename)) }, onClick = onRename)
-        DropdownMenuItem(text = { Text(stringResource(R.string.clone_delete)) }, onClick = onDelete)
+    CloneMenu(expanded = expanded, onDismissRequest = onDismiss, tokens = tokens) {
+        CloneMenuItem(stringResource(R.string.clone_rename), tokens, onClick = onRename)
+        CloneMenuItem(stringResource(R.string.clone_delete), tokens, onClick = onDelete)
         onPin?.let { pin ->
-            DropdownMenuItem(
-                text = {
-                    Text(stringResource(if (pinned) R.string.clone_unpin_favorite else R.string.clone_pin_favorite))
-                },
+            CloneMenuItem(
+                text = stringResource(if (pinned) R.string.clone_unpin_favorite else R.string.clone_pin_favorite),
+                tokens = tokens,
                 onClick = {
                     onDismiss()
                     pin()
@@ -939,6 +974,8 @@ private fun CloneEntryMenu(
 @Composable
 private fun CloneHomeDrawer(
     tokens: CloneTokens,
+    destination: CloneDestination,
+    homeMode: CloneHomeMode,
     onHome: () -> Unit,
     onAllNotes: () -> Unit,
     onFavorites: () -> Unit,
@@ -947,6 +984,7 @@ private fun CloneHomeDrawer(
     onSettings: () -> Unit,
     onAbout: () -> Unit,
 ) {
+    val home = destination == CloneDestination.HOME
     Surface(
         Modifier.width(280.dp).fillMaxHeight().zIndex(5f),
         color = tokens.home,
@@ -954,32 +992,56 @@ private fun CloneHomeDrawer(
         Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState())) {
             Text(stringResource(R.string.clone_preview_app_name), color = tokens.text, fontSize = 24.sp, fontWeight = FontWeight.Medium)
             Spacer(Modifier.height(20.dp))
-            CloneDrawerRow(CloneSymbols.DESCRIPTION, stringResource(R.string.clone_all_notes), tokens, onAllNotes)
-            CloneDrawerRow(CloneSymbols.DELETE, stringResource(R.string.clone_recycle_bin), tokens, onTrash)
+            CloneDrawerRow(
+                CloneSymbols.DESCRIPTION,
+                stringResource(R.string.clone_all_notes),
+                tokens,
+                onAllNotes,
+                selected = home && homeMode == CloneHomeMode.ALL_NOTES,
+            )
+            CloneDrawerRow(
+                CloneSymbols.DELETE,
+                stringResource(R.string.clone_recycle_bin),
+                tokens,
+                onTrash,
+                selected = destination == CloneDestination.TRASH,
+            )
             Spacer(Modifier.height(20.dp))
-            CloneDrawerRow(CloneSymbols.FOLDER, stringResource(R.string.clone_folders), tokens, onHome)
-            Surface(
-                Modifier.fillMaxWidth().height(64.dp).clickable(onClick = onManageFolders),
-                color = tokens.accent,
-                shape = RoundedCornerShape(12.dp),
-            ) {
-                Row(
-                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    CloneSymbol(CloneSymbols.FOLDER_OPEN, color = tokens.onAccent, size = 24.dp)
-                    Text(
-                        stringResource(R.string.clone_manage_folders),
-                        color = tokens.onAccent,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-            }
-            CloneDrawerRow(CloneSymbols.STAR, stringResource(R.string.clone_favorites), tokens, onFavorites)
-            CloneDrawerRow(CloneSymbols.SETTINGS, stringResource(R.string.clone_settings), tokens, onSettings)
-            CloneDrawerRow(CloneSymbols.DESCRIPTION, stringResource(R.string.clone_about), tokens, onAbout)
+            CloneDrawerRow(
+                CloneSymbols.FOLDER,
+                stringResource(R.string.clone_folders),
+                tokens,
+                onHome,
+                selected = home && homeMode == CloneHomeMode.FOLDERS,
+            )
+            CloneDrawerRow(
+                CloneSymbols.FOLDER_OPEN,
+                stringResource(R.string.clone_manage_folders),
+                tokens,
+                onManageFolders,
+                selected = destination == CloneDestination.FOLDERS,
+            )
+            CloneDrawerRow(
+                CloneSymbols.STAR,
+                stringResource(R.string.clone_favorites),
+                tokens,
+                onFavorites,
+                selected = home && homeMode == CloneHomeMode.FAVORITES,
+            )
+            CloneDrawerRow(
+                CloneSymbols.SETTINGS,
+                stringResource(R.string.clone_settings),
+                tokens,
+                onSettings,
+                selected = destination == CloneDestination.SETTINGS,
+            )
+            CloneDrawerRow(
+                CloneSymbols.DESCRIPTION,
+                stringResource(R.string.clone_about),
+                tokens,
+                onAbout,
+                selected = destination == CloneDestination.ABOUT,
+            )
             HorizontalDivider(Modifier.padding(vertical = 16.dp), color = tokens.border)
             Spacer(Modifier.height(16.dp))
             Text(stringResource(R.string.clone_preview_badge), color = tokens.muted, fontSize = 11.sp)
@@ -988,10 +1050,30 @@ private fun CloneHomeDrawer(
 }
 
 @Composable
-private fun CloneDrawerRow(code: Int, label: String, tokens: CloneTokens, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().height(48.dp).clickable(onClick = onClick), verticalAlignment = Alignment.CenterVertically) {
-        CloneSymbol(code, color = tokens.muted, size = 22.dp)
-        Text(label, color = tokens.text, fontSize = 15.sp, modifier = Modifier.padding(start = 16.dp))
+private fun CloneDrawerRow(
+    code: Int,
+    label: String,
+    tokens: CloneTokens,
+    onClick: () -> Unit,
+    selected: Boolean = false,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .background(if (selected) tokens.accent.copy(alpha = 0.14f) else Color.Transparent)
+            .clickable(onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CloneSymbol(code, color = if (selected) tokens.accent else tokens.muted, size = 22.dp)
+        Text(
+            label,
+            color = if (selected) tokens.accent else tokens.text,
+            fontSize = 15.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            modifier = Modifier.padding(start = 16.dp),
+        )
     }
 }
 

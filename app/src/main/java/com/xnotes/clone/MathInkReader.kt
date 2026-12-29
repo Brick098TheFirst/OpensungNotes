@@ -5,6 +5,7 @@ import com.xnotes.core.model.Stroke
 import com.xnotes.core.stroke.Sample
 import com.xnotes.core.tools.Tool
 import com.xnotes.core.tools.ToolConfig
+import com.xnotes.platform.MathDigits
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
@@ -210,15 +211,27 @@ internal object MathInkReader {
             b.w >= 1.1 * b.h
     }
 
-    /** Add template and ML Kit candidates to the geometric ones. */
-    fun enrich(line: Line, recognizer: ((List<Stroke>, Double) -> List<String>)?): Line {
-        val enriched = line.glyphs.map { glyph ->
+    /** Add template, tiny digit-model and ML Kit candidates to the geometric ones. */
+    fun enrich(
+        line: Line,
+        recognizer: ((List<Stroke>, Double) -> List<String>)?,
+        digits: MathDigits? = null,
+    ): Line {
+        val merged = if (digits != null) mergeFragments(line, digits) else line
+        val enriched = merged.glyphs.map { glyph ->
             if (glyph.equals) {
                 glyph.copy(candidates = glyph.candidates.sortedByDescending { it.score }.take(6))
             } else {
                 val all = ArrayList<Candidate>()
                 all.addAll(glyph.candidates)
                 all.addAll(templateCandidates(glyph.strokes, line.lineHeight))
+                // Always ask the tiny digit model: a two-stroke "7" can look like "+"
+                // and a detached top bar like "-", so the solver-validated beam needs
+                // the digit candidates alongside the geometric ones.
+                if (digits != null) {
+                    val probs = runCatching { digits.probabilities(glyph.strokes) }.getOrNull()
+                    if (probs != null) all.addAll(digitModelCandidates(probs))
+                }
                 if (recognizer != null) {
                     val raw = runCatching { recognizer(glyph.strokes, line.lineHeight) }.getOrDefault(emptyList())
                     all.addAll(mlKitCandidates(raw))
@@ -226,7 +239,118 @@ internal object MathInkReader {
                 glyph.copy(candidates = mergeCandidates(all).take(8))
             }
         }
-        return line.copy(glyphs = enriched)
+        return merged.copy(glyphs = enriched)
+    }
+
+    /**
+     * Writers often lift the pen inside one symbol: an open "4" can be two side-by-side
+     * strokes with a small gap, a plus can be two detached bars, a "5" or "7" can have
+     * a detached top bar. Segmenting purely geometrically leaves those as separate
+     * glyphs. When the tiny digit model is available, merge adjacent fragment-sized
+     * groups if the merged ink is confidently a digit (or a confident geometry operator).
+     * Full-size digits, two narrow "1"s, dots and superscripts are left alone.
+     */
+    private fun mergeFragments(line: Line, digits: MathDigits): Line {
+        if (line.glyphs.size < 2) return line
+        val h = line.lineHeight
+        val mainTops = line.glyphs.filter { !it.equals && it.bounds.h >= h * 0.7 }.map { it.bounds.top }.sorted()
+        val mainTop = mainTops.firstOrNull()
+            ?: line.glyphs.filter { !it.equals }.minOfOrNull { it.bounds.top } ?: 0.0
+        val mainBottoms = line.glyphs.filter { !it.equals && it.bounds.h >= h * 0.7 }.map { it.bounds.bottom }.sorted()
+        val mainBottom = mainBottoms.getOrNull(mainBottoms.size / 2)
+            ?: line.glyphs.filter { !it.equals }.maxOfOrNull { it.bounds.bottom } ?: (mainTop + h)
+        val glyphs = line.glyphs.toMutableList()
+        var mergedAny = false
+        var changed = true
+        while (changed) {
+            changed = false
+            var i = 0
+            while (i < glyphs.size - 1) {
+                val a = glyphs[i]
+                val b = glyphs[i + 1]
+                if (!canMergeFragment(a, b, h, mainTop)) {
+                    i++
+                    continue
+                }
+                val strokes = a.strokes + b.strokes
+                val box = groupBox(strokes)
+                val geo = geometryCandidates(strokes, h)
+                val operatorOk = geo.any { it.score >= 0.85 && it.text in "+-×÷." }
+                val bothAbove = a.bounds.bottom < mainBottom - h * 0.25 && b.bounds.bottom < mainBottom - h * 0.25
+                val bothBelow = a.bounds.top > mainBottom + h * 0.30 && b.bounds.top > mainBottom + h * 0.30
+                val digitOk = !bothAbove && !bothBelow && runCatching { digits.probabilities(strokes) }.getOrNull()?.let { probs ->
+                    var best = 0
+                    for (d in 1..9) if (probs[d] > probs[best]) best = d
+                    probs[best] >= 0.55f && probs[best] > probs[10] * 0.8f
+                } == true
+                if (!digitOk && !operatorOk) {
+                    i++
+                    continue
+                }
+                glyphs[i] = Glyph(strokes, box, geo, equals = false)
+                glyphs.removeAt(i + 1)
+                mergedAny = true
+                changed = true
+                // Try the same left group again: some symbols have three strokes.
+            }
+        }
+        if (!mergedAny) return line
+        val eq = glyphs.indexOfFirst { it.equals }
+        return line.copy(glyphs = glyphs, equalsIndex = if (eq >= 0) eq else line.equalsIndex)
+    }
+
+    private fun canMergeFragment(a: Glyph, b: Glyph, h: Double, mainTop: Double): Boolean {
+        if (a.equals || b.equals) return false
+        val ab = a.bounds
+        val bb = b.bounds
+        // Never absorb a decimal dot/comma.
+        if (ab.w <= h * 0.18 && ab.h <= h * 0.18) return false
+        if (bb.w <= h * 0.18 && bb.h <= h * 0.18) return false
+        // A raised exponent belongs to the symbol before it, not to a merged glyph.
+        if (ab.top < mainTop - h * 0.22 || bb.top < mainTop - h * 0.22) return false
+        val gapX = max(ab.left, bb.left) - min(ab.right, bb.right)
+        if (gapX > h * 0.24) return false
+        val gapY = max(ab.top, bb.top) - min(ab.bottom, bb.bottom)
+        if (gapY > h * 0.25) return false
+        val union = ab.union(bb)
+        if (union.w > h * 1.05 || union.h > h * 1.35) return false
+        val aOp = a.candidates.any { it.score >= 0.9 }
+        val bOp = b.candidates.any { it.score >= 0.9 }
+        if ((aOp || bOp) && gapX > h * 0.12) {
+            // A complete operator only merges with a very close piece (the detached
+            // vertical of "+" or the open right stroke of "4"), never the next symbol
+            // written a normal word-space away ("-" then "1").
+            return false
+        }
+        val aThin = ab.w < h * 0.25 && ab.h >= h * 0.78
+        val bThin = bb.w < h * 0.25 && bb.h >= h * 0.78
+        if (aThin && bThin) return false // "11" or "1" beside "1"
+        val aFragment = ab.h < h * 0.85 || ab.w < h * 0.25
+        val bFragment = bb.h < h * 0.85 || bb.w < h * 0.25
+        return aFragment && bFragment
+    }
+
+    /**
+     * Turn the digit model's 11 probabilities (0–9 plus "other") into ranked symbol
+     * candidates. A confident digit wins even when the broad "other" class is a little
+     * higher (thin or serifed 0/1 shapes often resemble letters); only a glyph with low
+     * digit confidence and at least as much "other" is treated as a letter/operator.
+     */
+    internal fun digitModelCandidates(probs: FloatArray): List<Candidate> {
+        if (probs.size < 11) return emptyList()
+        var best = 0
+        for (i in 1..9) if (probs[i] > probs[best]) best = i
+        if (probs[best] < 0.20f && probs[10] >= probs[best]) return emptyList()
+        val out = ArrayList<Candidate>(3)
+        val ordered = (0..9).sortedByDescending { probs[it] }
+        for (i in ordered.take(3)) {
+            val p = probs[i]
+            if (p < 0.04f) continue
+            // Keep the model competitive with ML Kit's first pick but below geometry's
+            // confident operators (0.91–0.99); the solver-validated beam picks the parse.
+            out.add(Candidate(i.toString(), 0.55 + 0.35 * p))
+        }
+        return mergeCandidates(out)
     }
 
     /**
@@ -327,7 +451,7 @@ internal object MathInkReader {
 
     private fun plausiblePrefix(text: String): Boolean {
         for (c in text) {
-            val ok = c.isDigit() || c.isLetter() || c in "+-*/^%().,√π°"
+            val ok = c.isDigit() || c.isLetter() || c in "+-*/^%().,√π°×÷·−–—"
             if (!ok) return false
         }
         var depth = 0
@@ -341,9 +465,10 @@ internal object MathInkReader {
         for (i in 1 until text.length) {
             val a = text[i - 1]
             val b = text[i]
-            if (a in "*/^" && b in "+-*/^") {
+            if (a in "*/^×÷" && b in "+-*/^×÷") {
                 if (b != '-' && b != '+') return false
             }
+            if (a in "+×÷" && b in "+*/^×÷") return false
             if (a == '.' && b == '.') return false
         }
         return true
@@ -402,8 +527,8 @@ internal object MathInkReader {
                     out.add(Candidate("t", 0.35))
                 } else {
                     val dot = abs(c1.ux * c2.ux + c1.uy * c2.uy)
-                    val bothDiagonal = c1.horizontality < 0.75 && c2.horizontality < 0.75 &&
-                        c1.verticality < 0.75 && c2.verticality < 0.75
+                    val bothDiagonal = c1.horizontality < 0.96 && c2.horizontality < 0.96 &&
+                        c1.verticality < 0.96 && c2.verticality < 0.96
                     if (bothDiagonal && dot < 0.8) {
                         out.add(Candidate("×", 0.91))
                         out.add(Candidate("x", 0.84))
@@ -553,12 +678,14 @@ internal object MathInkReader {
             if (ra != rb) parent[rb] = ra
         }
         val touchTol = max(2.0, lineHeight * 0.055)
+        val stackedTol = lineHeight * 0.22
+        val nearTol = max(touchTol, stackedTol)
         for (i in 0 until n) {
             for (j in i + 1 until n) {
                 if (find(i) == find(j)) continue
                 val b1 = boxes[i]
                 val b2 = boxes[j]
-                if (!b1.outset(touchTol).intersects(b2.outset(touchTol))) continue
+                if (!b1.outset(nearTol).intersects(b2.outset(nearTol))) continue
                 // 1. Strokes that actually touch or cross (+, ×, multi-stroke digits).
                 if (minStrokeDistance(strokes[i], strokes[j], touchTol) <= touchTol) {
                     union(i, j)
@@ -567,11 +694,16 @@ internal object MathInkReader {
                 // 2. Detached parts stacked in one column: the dot of an i, a detached
                 //    flag/foot of a digit. Adjacent symbols side by side have no small
                 //    vertical separation (their boxes overlap deeply), so they stay apart.
+                //    A flat bar over/under a dot is the division sign; leave its parts
+                //    for the ÷ pass below instead of merging only one dot first.
+                val barDot = (isFlatBar(strokes[i], b1, lineHeight) && isDotLike(strokes[j], b2, lineHeight)) ||
+                    (isFlatBar(strokes[j], b2, lineHeight) && isDotLike(strokes[i], b1, lineHeight))
+                if (barDot) continue
                 val overlapX = min(b1.right, b2.right) - max(b1.left, b2.left)
                 val minW = min(b1.w, b2.w)
                 val vGap = max(b1.top, b2.top) - min(b1.bottom, b2.bottom)
                 if (minW > 0.0 && overlapX >= 0.35 * minW &&
-                    vGap >= -touchTol && vGap <= 0.22 * lineHeight
+                    vGap >= -touchTol && vGap <= stackedTol
                 ) {
                     union(i, j)
                 }
@@ -662,11 +794,25 @@ internal object MathInkReader {
         val bb = sampleBox(listOf(b)).outset(limit)
         if (!ba.intersects(bb)) return Double.MAX_VALUE
         var best = Double.MAX_VALUE
-        for (i in 0 until a.sampleCount) {
-            val px = a.xAt(i)
-            val py = a.yAt(i)
-            for (j in 1 until b.sampleCount) {
-                val d = pointSegmentDistance(px, py, b.xAt(j - 1), b.yAt(j - 1), b.xAt(j), b.yAt(j))
+        val aSegments = max(1, a.sampleCount - 1)
+        val bSegments = max(1, b.sampleCount - 1)
+        fun ax(i: Int) = a.xAt(if (a.sampleCount == 1) 0 else i)
+        fun ay(i: Int) = a.yAt(if (a.sampleCount == 1) 0 else i)
+        fun bx(i: Int) = b.xAt(if (b.sampleCount == 1) 0 else i)
+        fun by(i: Int) = b.yAt(if (b.sampleCount == 1) 0 else i)
+        for (i in 0 until aSegments) {
+            val ax0 = ax(i); val ay0 = ay(i)
+            val ax1 = ax(i + 1); val ay1 = ay(i + 1)
+            for (j in 0 until bSegments) {
+                val bx0 = bx(j); val by0 = by(j)
+                val bx1 = bx(j + 1); val by1 = by(j + 1)
+                if (segmentsIntersect(ax0, ay0, ax1, ay1, bx0, by0, bx1, by1)) return 0.0
+                val d = minOf(
+                    pointSegmentDistance(ax0, ay0, bx0, by0, bx1, by1),
+                    pointSegmentDistance(ax1, ay1, bx0, by0, bx1, by1),
+                    pointSegmentDistance(bx0, by0, ax0, ay0, ax1, ay1),
+                    pointSegmentDistance(bx1, by1, ax0, ay0, ax1, ay1),
+                )
                 if (d < best) {
                     best = d
                     if (best <= limit) return best
@@ -674,6 +820,28 @@ internal object MathInkReader {
             }
         }
         return best
+    }
+
+    private fun segmentsIntersect(
+        ax: Double, ay: Double, bx: Double, by: Double,
+        cx: Double, cy: Double, dx: Double, dy: Double,
+    ): Boolean {
+        fun orient(px: Double, py: Double, qx: Double, qy: Double, rx: Double, ry: Double) =
+            (qx - px) * (ry - py) - (qy - py) * (rx - px)
+        fun sign(v: Double) = if (v > 1e-9) 1 else if (v < -1e-9) -1 else 0
+        fun onSegment(px: Double, py: Double, qx: Double, qy: Double, rx: Double, ry: Double) =
+            min(px, rx) - 1e-9 <= qx && qx <= max(px, rx) + 1e-9 &&
+                min(py, ry) - 1e-9 <= qy && qy <= max(py, ry) + 1e-9
+        val o1 = sign(orient(ax, ay, bx, by, cx, cy))
+        val o2 = sign(orient(ax, ay, bx, by, dx, dy))
+        val o3 = sign(orient(cx, cy, dx, dy, ax, ay))
+        val o4 = sign(orient(cx, cy, dx, dy, bx, by))
+        if (o1 * o2 < 0 && o3 * o4 < 0) return true
+        if (o1 == 0 && onSegment(ax, ay, cx, cy, bx, by)) return true
+        if (o2 == 0 && onSegment(ax, ay, dx, dy, bx, by)) return true
+        if (o3 == 0 && onSegment(cx, cy, ax, ay, dx, dy)) return true
+        if (o4 == 0 && onSegment(cx, cy, bx, by, dx, dy)) return true
+        return false
     }
 
     private fun pointSegmentDistance(px: Double, py: Double, ax: Double, ay: Double, bx: Double, by: Double): Double {

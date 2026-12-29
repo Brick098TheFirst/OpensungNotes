@@ -1,4 +1,4 @@
-The bundled pix2text-mfr handwritten formula recognition model is derived from
+The optional pix2text-mfr handwritten formula recognition model downloaded at runtime is derived from
 Pix2Text (https://github.com/breezedeus/Pix2Text) and distributed under the MIT
 License:
 

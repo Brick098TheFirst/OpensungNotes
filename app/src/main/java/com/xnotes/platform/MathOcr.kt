@@ -39,7 +39,7 @@ import java.nio.FloatBuffer
 import java.nio.LongBuffer
 import java.security.MessageDigest
 
-/** Handwritten maths to LaTeX on device, with models downloaded from the Sponka-Math-Models releases. */
+/** Handwritten maths to LaTeX on device, with optional models downloaded from the Sponka-Math-Models releases. */
 object MathOcr {
 
     sealed interface State {
@@ -65,7 +65,7 @@ object MathOcr {
     private const val RUNTIME = "https://github.com/$REPO/releases/download/onnxruntime-v1.30.0/"
     private const val RUNTIME_LIB = "libonnxruntime.so"
     private const val MANIFEST = "model.json"
-    private const val BUNDLED = "math/pix2text-mfr.json"
+    private const val OFFLINE_MANIFEST = "math/pix2text-mfr.json"
 
     /** ONNX Runtime 1.30.0's core library, matching the bridge in the APK, per CPU type. */
     private val RUNTIME_FILES = mapOf(
@@ -90,7 +90,7 @@ object MathOcr {
     val states: StateFlow<Map<String, State>> = _states
 
     private val _catalog = MutableStateFlow<List<MathModel>>(emptyList())
-    /** Every model known here, newest version of each: from the repo, the cached listing, installed copies and the APK. */
+    /** Every model known here, newest version of each: from the repo, the cached listing, installed copies and the offline manifest. */
     val catalog: StateFlow<List<MathModel>> = _catalog
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -129,48 +129,6 @@ object MathOcr {
     fun isInstalled(context: Context, id: String): Boolean =
         if (id == CUSTOM_LLM) MathLlm.ready(context) else supported && installed(context, id) != null
 
-    /**
-     * Extract the model packaged in the APK assets for [id] into its normal app-private
-     * folder, when one was bundled at build time (pix2text-mfr in GitHub/Play builds).
-     * Blocks while copying ~120 MB; call off the main thread. Returns true once ready.
-     */
-    @Synchronized
-    fun ensureBundled(context: Context, id: String = DEFAULT_MODEL): Boolean {
-        val app = context.applicationContext
-        if (installed(app, id) != null) return true
-        // The bundled release manifest sits beside the asset files; fall back to the
-        // older catalog manifest for builds without the generated model folder.
-        val manifest = runCatching {
-            MathModel.parse(
-                JSONObject(
-                    app.assets.open("math/models/$id/model.json").bufferedReader().use { it.readText() },
-                ),
-            )
-        }.getOrNull() ?: runCatching {
-            MathModel.parse(JSONObject(app.assets.open("math/$id.json").bufferedReader().use { it.readText() }))
-        }.getOrNull() ?: return false
-        val dir = modelDir(app, id)
-        return runCatching {
-            dir.mkdirs()
-            for (f in manifest.files) {
-                val out = File(dir, f.name)
-                if (out.length() == f.installedSize) continue
-                val part = File(dir, f.name + ".part")
-                app.assets.open("math/models/$id/${f.name}").use { input ->
-                    part.outputStream().use { output -> input.copyTo(output) }
-                }
-                if (out.exists()) out.delete()
-                if (!part.renameTo(out)) {
-                    part.copyTo(out, overwrite = true)
-                    part.delete()
-                }
-            }
-            File(dir, MANIFEST).writeText(manifest.json.toString())
-            filesChanged()
-            installed(app, id) != null
-        }.getOrDefault(false)
-    }
-
     /** Sync [states] and [catalog] with what is on disk; a download in flight is left to report itself. */
     fun refresh(context: Context) {
         migrate(context)
@@ -179,7 +137,7 @@ object MathOcr {
             val have = known[m.id]
             if (have == null || MathModel.newer(m.version, have.version)) known[m.id] = m
         }
-        bundled(context)?.let(::offer)
+        offlineManifest(context)?.let(::offer)
         runCatching { JSONArray(catalogFile(context).readText()) }.getOrNull()?.let { arr ->
             for (i in 0 until arr.length()) runCatching { MathModel.parse(arr.getJSONObject(i)) }.getOrNull()?.let(::offer)
         }
@@ -227,8 +185,8 @@ object MathOcr {
         }
     }
 
-    private fun bundled(context: Context): MathModel? =
-        runCatching { MathModel.parse(JSONObject(context.assets.open(BUNDLED).bufferedReader().use { it.readText() })) }.getOrNull()
+    private fun offlineManifest(context: Context): MathModel? =
+        runCatching { MathModel.parse(JSONObject(context.assets.open(OFFLINE_MANIFEST).bufferedReader().use { it.readText() })) }.getOrNull()
 
     /** Moves pix2text-mfr files from the old add-on folder into the model's own folder, so they are not downloaded again. */
     private fun migrate(context: Context) {
@@ -239,7 +197,7 @@ object MathOcr {
         for (name in listOf("encoder_model.onnx", "decoder_model.onnx", "tokenizer.json")) File(root, name).renameTo(File(dir, name))
         runtimeDir(context).mkdirs()
         File(root, RUNTIME_LIB).renameTo(File(runtimeDir(context), RUNTIME_LIB))
-        bundled(context)?.let { File(dir, MANIFEST).writeText(it.json.toString()) }
+        offlineManifest(context)?.let { File(dir, MANIFEST).writeText(it.json.toString()) }
     }
 
     /** Downloads [model] and the runtime if missing, into .part files, then swaps them in together. A failed update keeps the old version. */
@@ -356,11 +314,31 @@ object MathOcr {
         startService(app)
     }
 
+    private const val LEGACY_BUNDLED_CLEANED = "legacy-bundled-cleaned"
+
+    /**
+     * Older GitHub/Play builds unpacked TexTeller and pix2text-mfr into the app's files
+     * when Math solver first ran. Those copies stay after an update, so remove them once:
+     * the APK no longer carries them, Math solver uses its tiny digit model, and both are
+     * still available from Preferences if someone wants the full formula models.
+     */
+    private fun cleanupLegacyBundledModels(context: Context) {
+        val root = root(context)
+        val marker = File(root, LEGACY_BUNDLED_CLEANED)
+        if (marker.exists()) return
+        migrate(context)
+        for (id in listOf(RECOMMENDED_MODEL, DEFAULT_MODEL)) modelDir(context, id).deleteRecursively()
+        root.mkdirs()
+        runCatching { marker.writeText("1") }
+        filesChanged()
+    }
+
     /** Carry on with a download the app was closed during; call at launch. */
     fun resume(context: Context) {
         val app = context.applicationContext
         scope.launch {
-            // A runtime downloaded before it was bundled is dead weight now.
+            cleanupLegacyBundledModels(app)
+            // A runtime downloaded before it shipped in the APK is dead weight now.
             if (BuildConfig.MATH_RUNTIME_BUNDLED) runtimeDir(app).deleteRecursively()
             if (download?.isActive == true) return@launch
             val model = runCatching { MathModel.parse(JSONObject(pendingFile(app).readText())) }.getOrNull() ?: return@launch
@@ -494,7 +472,7 @@ object MathOcr {
         release()
         val model = installed(context, id) ?: error("$id is not downloaded")
         val dir = modelDir(context, id)
-        // The bundled runtime is loaded by OrtEnvironment itself.
+        // The APK runtime is loaded by OrtEnvironment itself.
         if (!runtimeLoaded && !BuildConfig.MATH_RUNTIME_BUNDLED) {
             System.load(File(runtimeDir(context), RUNTIME_LIB).path)
             runtimeLoaded = true

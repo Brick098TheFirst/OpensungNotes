@@ -1,8 +1,9 @@
 package com.xnotes.clone
 
 /**
- * Converts the LaTeX that the bundled handwritten-maths OCR produces (pix2text-mfr /
- * TexTeller / PP-FormulaNet) into the plain infix maths [MathSolver] evaluates.
+ * Converts the LaTeX that the optional handwritten-maths OCR models produce
+ * (pix2text-mfr / TexTeller / PP-FormulaNet) into the plain infix maths [MathSolver]
+ * evaluates.
  *
  * The formula models return things like `\frac{10}{4}=`, `\sqrt{49}=`,
  * `\cos(45^{\circ})=` or `\log_{10}5=`. This handles the arithmetic subset the solver

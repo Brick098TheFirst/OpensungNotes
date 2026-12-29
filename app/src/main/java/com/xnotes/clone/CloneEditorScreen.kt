@@ -24,13 +24,9 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -426,6 +422,8 @@ internal fun CloneEditorScreen(
                         modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp).zIndex(4f),
                         color = tokens.chrome,
                         shape = RoundedCornerShape(12.dp),
+                        tonalElevation = 2.dp,
+                        shadowElevation = 4.dp,
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
@@ -453,6 +451,8 @@ internal fun CloneEditorScreen(
                 modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp).zIndex(5f),
                 color = tokens.chrome,
                 shape = RoundedCornerShape(12.dp),
+                tonalElevation = 2.dp,
+                shadowElevation = 4.dp,
             ) {
                 Text(text, color = tokens.onChrome, modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
             }
@@ -460,8 +460,9 @@ internal fun CloneEditorScreen(
     }
 
     if (pagesOpen && !canvas) {
-        AlertDialog(
+        CloneDialog(
             onDismissRequest = { pagesOpen = false },
+            tokens = tokens,
             title = { Text(stringResource(R.string.clone_page_panel)) },
             text = {
                 Column {
@@ -481,14 +482,19 @@ internal fun CloneEditorScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { pagesOpen = false }) { Text(stringResource(R.string.clone_close)) }
+                CloneTextButton(
+                    label = stringResource(R.string.clone_close),
+                    tokens = tokens,
+                    onClick = { pagesOpen = false },
+                )
             },
         )
     }
 
     if (showInfo) {
-        AlertDialog(
+        CloneDialog(
             onDismissRequest = { showInfo = false },
+            tokens = tokens,
             title = { Text(stringResource(R.string.clone_preview_app_name)) },
             text = {
                 Column {
@@ -498,7 +504,11 @@ internal fun CloneEditorScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showInfo = false }) { Text(stringResource(R.string.clone_close)) }
+                CloneTextButton(
+                    label = stringResource(R.string.clone_close),
+                    tokens = tokens,
+                    onClick = { showInfo = false },
+                )
             },
         )
     }
@@ -543,31 +553,32 @@ private fun CloneEditorTopBar(
         CloneSymbolButton(CloneSymbols.ATTACH_FILE, stringResource(R.string.clone_attach_image), onAttach, tint = tokens.onChrome)
         Box {
             CloneSymbolButton(CloneSymbols.MORE_VERT, stringResource(R.string.clone_more), onOverflow, tint = tokens.onChrome)
-            DropdownMenu(expanded = overflowOpen, onDismissRequest = onOverflowDismiss) {
-                DropdownMenuItem(text = { Text(stringResource(R.string.clone_save)) }, onClick = { onAction(CloneEditorAction.SAVE) })
+            CloneMenu(expanded = overflowOpen, onDismissRequest = onOverflowDismiss, tokens = tokens) {
+                CloneMenuItem(stringResource(R.string.clone_save), tokens, onClick = { onAction(CloneEditorAction.SAVE) })
                 if (!canvas) {
-                    DropdownMenuItem(text = { Text(stringResource(R.string.clone_save_as)) }, onClick = { onAction(CloneEditorAction.SAVE_AS) })
+                    CloneMenuItem(stringResource(R.string.clone_save_as), tokens, onClick = { onAction(CloneEditorAction.SAVE_AS) })
                 }
-                DropdownMenuItem(text = { Text(stringResource(R.string.clone_share)) }, onClick = { onAction(CloneEditorAction.SHARE) })
-                DropdownMenuItem(text = { Text(stringResource(R.string.clone_paste)) }, onClick = { onAction(CloneEditorAction.PASTE) })
+                CloneMenuItem(stringResource(R.string.clone_share), tokens, onClick = { onAction(CloneEditorAction.SHARE) })
+                CloneMenuItem(stringResource(R.string.clone_paste), tokens, onClick = { onAction(CloneEditorAction.PASTE) })
                 if (!editor.readOnly) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(if (editor.mathSolverOn) R.string.clone_maths_turn_off else R.string.clone_maths_turn_on)) },
+                    CloneMenuItem(
+                        text = stringResource(if (editor.mathSolverOn) R.string.clone_maths_turn_off else R.string.clone_maths_turn_on),
+                        tokens = tokens,
                         onClick = { onAction(CloneEditorAction.TOGGLE_MATH_SOLVER) },
                     )
                 }
                 if (!canvas) {
-                    DropdownMenuItem(text = { Text(stringResource(R.string.clone_search)) }, onClick = { onAction(CloneEditorAction.SEARCH) })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.clone_add_page)) }, onClick = { onAction(CloneEditorAction.ADD_PAGE) })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.clone_delete_page)) }, onClick = { onAction(CloneEditorAction.DELETE_PAGE) })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.clone_read_only)) }, onClick = { onAction(CloneEditorAction.TOGGLE_READ_ONLY) })
+                    CloneMenuItem(stringResource(R.string.clone_search), tokens, onClick = { onAction(CloneEditorAction.SEARCH) })
+                    CloneMenuItem(stringResource(R.string.clone_add_page), tokens, onClick = { onAction(CloneEditorAction.ADD_PAGE) })
+                    CloneMenuItem(stringResource(R.string.clone_delete_page), tokens, onClick = { onAction(CloneEditorAction.DELETE_PAGE) })
+                    CloneMenuItem(stringResource(R.string.clone_read_only), tokens, onClick = { onAction(CloneEditorAction.TOGGLE_READ_ONLY) })
                 }
-                HorizontalDivider(color = tokens.border)
-                DropdownMenuItem(text = { Text(stringResource(R.string.clone_fit_page)) }, onClick = { onAction(CloneEditorAction.FIT_PAGE) })
+                HorizontalDivider(Modifier.padding(vertical = 4.dp), color = tokens.border)
+                CloneMenuItem(stringResource(R.string.clone_fit_page), tokens, onClick = { onAction(CloneEditorAction.FIT_PAGE) })
                 if (!canvas) {
-                    DropdownMenuItem(text = { Text(stringResource(R.string.clone_fit_width)) }, onClick = { onAction(CloneEditorAction.FIT_WIDTH) })
+                    CloneMenuItem(stringResource(R.string.clone_fit_width), tokens, onClick = { onAction(CloneEditorAction.FIT_WIDTH) })
                 }
-                DropdownMenuItem(text = { Text(stringResource(R.string.clone_preview_app_name)) }, onClick = { onAction(CloneEditorAction.INFO) })
+                CloneMenuItem(stringResource(R.string.clone_preview_app_name), tokens, onClick = { onAction(CloneEditorAction.INFO) })
             }
         }
     }
