@@ -290,31 +290,55 @@ class EditorActivity : ComponentActivity() {
                             }
                             if (ed.onboardingOpen) com.xnotes.ui.Onboarding(ed)
                         }
-                        // Opensung hand-off: a fresh note, optionally with the shared image as page one.
+                        // Opensung hand-off: create and persist a real .xnote in the notes folder
+                        // (optionally with the shared image as its page), then open that saved note.
                         LaunchedEffect(ready, pendingNewNote) {
                             if (!ready || !pendingNewNote) return@LaunchedEffect
                             pendingNewNote = false
                             val image = pendingNewNoteImage
                             pendingNewNoteImage = null
-                            val suggested = pendingNewNoteTitle
+                            val suggested = pendingNewNoteTitle?.trim()?.takeIf { it.isNotEmpty() }
                             pendingNewNoteTitle = null
-                            ed.newNote()
+                            if (ed.browseRoot == null) ed.useInternalStorage()
+                            val tree = ed.browseRoot
+                            val parentId = tree?.let { runCatching { ed.browseRootDocId(it) }.getOrNull() }
+                            if (tree == null || parentId == null) {
+                                ed.message = resources.getString(R.string.err_save_note)
+                                return@LaunchedEffect
+                            }
+                            val stamp = java.text.SimpleDateFormat("yyyy-MM-dd HH.mm", java.util.Locale.getDefault()).format(java.util.Date())
+                            val baseName = suggested ?: if (image != null) "Pen note $stamp" else "Quick note $stamp"
+                            var created: String? = null
                             if (image != null) {
-                                val name = displayNameOf(context.contentResolver, image)
-                                    ?: ((suggested ?: "Pen note").let { if (it.endsWith(".png", true)) it else "$it.png" })
-                                val mime = runCatching { context.contentResolver.getType(image) }.getOrNull() ?: "image/png"
-                                val before = ed.state.document.pages.size
-                                val ok = ed.importIntoOpenNote(image.toString(), name, mime, 0)
-                                if (ok) {
-                                    val imported = ed.state.document.pages.size - before
-                                    if (imported > 0) {
-                                        // Drop the blank page the fresh note started with, leaving
-                                        // only the imported page(s) - a screenshot note, not two pages.
-                                        ed.deletePages((imported until ed.state.document.pages.size).toList())
+                                val sourceName = displayNameOf(context.contentResolver, image)
+                                val noteName = suggested ?: sourceName?.substringBeforeLast('.')?.takeIf { it.isNotBlank() } ?: baseName
+                                created = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                    val tmp = java.io.File.createTempFile("pen-note-", ".png", context.cacheDir)
+                                    try {
+                                        val copied = runCatching {
+                                            context.contentResolver.openInputStream(image)?.use { input ->
+                                                tmp.outputStream().use { output -> input.copyTo(output) }
+                                                tmp.length() > 0L
+                                            } ?: false
+                                        }.getOrDefault(false)
+                                        if (copied) ed.createImageNoteFile(tree, parentId, noteName, tmp) else null
+                                    } catch (t: Throwable) {
+                                        null
+                                    } finally {
+                                        tmp.delete()
                                     }
-                                } else {
-                                    ed.message = resources.getString(R.string.err_read_image)
                                 }
+                                if (created == null) ed.message = resources.getString(R.string.err_read_image)
+                            } else {
+                                created = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                    runCatching { ed.createBlankNoteFile(tree, parentId, baseName) }.getOrNull()
+                                }
+                                if (created == null) ed.message = resources.getString(R.string.err_save_note)
+                            }
+                            if (created != null) {
+                                ed.relistTree()
+                                runCatching { ed.openAsync(created) }
+                                    .onFailure { ed.message = resources.getString(R.string.err_open_note) }
                             }
                         }
                         com.xnotes.ui.EyedropperOverlay()
@@ -322,7 +346,8 @@ class EditorActivity : ComponentActivity() {
                             SyncStrip(ed)
                         }
                     }
-                    if (classicImport) com.xnotes.ui.UpdatePrompt(ed, ready, rebuilt)
+                    // Offered in both the classic and Clone home/editor surfaces.
+                    com.xnotes.ui.UpdatePrompt(ed, ready, rebuilt)
                 }
             }
         }
@@ -1437,7 +1462,7 @@ private fun EditorScreen(
         val importFont = { importFontLauncher.launch(arrayOf("*/*")) }
         val backup = { export: Boolean, withNotes: Boolean ->
             exportWithNotes = withNotes
-            if (export) exportSettingsLauncher.launch("sponka-${if (withNotes) "backup" else "settings"}-${java.time.LocalDate.now()}.zip")
+            if (export) exportSettingsLauncher.launch("opensung-${if (withNotes) "backup" else "settings"}-${java.time.LocalDate.now()}.zip")
             else importSettingsLauncher.launch(arrayOf("application/zip", "application/octet-stream"))
         }
         Box(modifier = Modifier.fillMaxSize().padding(inner).consumeWindowInsets(contentInsets)) {

@@ -1776,7 +1776,12 @@
     <string name="onboarding_welcome_text">Notes built around your pen.</string>
     <string name="onboarding_quick_setup">Quick setup</string>
     <string name="onboarding_full_setup">Full setup</string>
-    <string name="onboarding_welcome_skip_note">Only language and storage are required, the rest is optional. Run the setup again anytime from Preferences &gt; General.</string>
+    <string name="onboarding_welcome_skip_note">Only language, storage and the math model are offered first, the rest is optional. Run the setup again anytime from Preferences &gt; General.</string>
+    <string name="onboarding_math_title">Math solver model</string>
+    <string name="onboarding_math_text">Install the recommended pix2text-mfr 1.5 model now for Math solver, or choose a different model below. It downloads during setup instead of being bundled, keeping the app small.</string>
+    <string name="onboarding_math_skip_note">If you do not install a model now, Math solver stays greyed out until you install pix2text-mfr 1.5 or another model.</string>
+    <string name="math_install_prompt_title">Install a math model</string>
+    <string name="math_install_prompt_text">Math solver needs a handwritten-maths model. Install the recommended pix2text-mfr 1.5 model, or choose another model below. Until then Math solver stays greyed out.</string>
     <string name="math_download_channel">Model downloads</string>
     <string name="math_download_title">Downloading %1$s</string>
     <string name="math_llm_option">Custom LLM API</string>

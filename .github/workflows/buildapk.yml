@@ -42,12 +42,115 @@ jobs:
           key: ccache-debug-${{ hashFiles('gradle/libs.versions.toml', '**/*.gradle.kts', 'app/src/main/cpp/**') }}
           restore-keys: ccache-debug-
 
+      # Stable update key: without it every runner creates a different debug key and a
+      # new APK cannot install over the previous one. Add ANDROID_KEYSTORE_B64 and
+      # ANDROID_KEYSTORE_PASS as repository secrets to enable in-place updates.
+      - name: Restore signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+        run: |
+          set -euo pipefail
+          if [ -n "${KEYSTORE_B64:-}" ]; then
+            printf '%s' "$KEYSTORE_B64" | base64 -d > "$GITHUB_WORKSPACE/release.keystore"
+            cat > "$GITHUB_WORKSPACE/keystore.properties" <<EOF
+          storeFile=$GITHUB_WORKSPACE/release.keystore
+          storePassword=${KEYSTORE_PASS:?ANDROID_KEYSTORE_PASS is required with ANDROID_KEYSTORE_B64}
+          keyAlias=opensung
+          keyPassword=${KEYSTORE_PASS}
+          EOF
+            echo "using the repository signing key"
+          else
+            echo "::warning::no ANDROID_KEYSTORE_B64 secret - APKs will be signed with an ephemeral key and cannot update in place"
+          fi
+
       - name: Build GitHub debug APK
         run: ./gradlew -Dorg.gradle.jvmargs=-Xmx6g -Pkotlin.daemon.jvmargs=-Xmx4g --parallel assembleGithubDebug
 
       - uses: actions/upload-artifact@v7
         with:
-          name: sponka-debug-apk
+          name: opensungnotes-debug-apk
           path: app/build/outputs/apk/github/debug/*.apk
           if-no-files-found: error
           retention-days: 7
+
+  release:
+    name: Signed GitHub release APK
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: write
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_COMPILERCHECK: content
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v5
+
+      - name: Install NDK, CMake and ccache
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.0.12077973" "cmake;3.22.1" >/dev/null
+          command -v ccache >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq ccache; }
+
+      - uses: actions/cache@v6
+        with:
+          path: .ccache
+          key: ccache-release-${{ hashFiles('gradle/libs.versions.toml', '**/*.gradle.kts', 'app/src/main/cpp/**') }}
+          restore-keys: ccache-release-
+
+      - name: Restore signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+        run: |
+          set -euo pipefail
+          if [ -z "${KEYSTORE_B64:-}" ]; then
+            echo "::error::ANDROID_KEYSTORE_B64 secret is required for a signed release"
+            exit 1
+          fi
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$GITHUB_WORKSPACE/release.keystore"
+          cat > "$GITHUB_WORKSPACE/keystore.properties" <<EOF
+          storeFile=$GITHUB_WORKSPACE/release.keystore
+          storePassword=${KEYSTORE_PASS:?ANDROID_KEYSTORE_PASS is required with ANDROID_KEYSTORE_B64}
+          keyAlias=opensung
+          keyPassword=${KEYSTORE_PASS}
+          EOF
+
+      - name: Build signed GitHub release APK
+        run: ./gradlew -Dorg.gradle.jvmargs=-Xmx6g -Pkotlin.daemon.jvmargs=-Xmx4g --parallel assembleGithubRelease
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="$GITHUB_REF_NAME"
+          VERSION="${TAG#v}"
+          SRC=$(ls -1 app/build/outputs/apk/github/release/*.apk | grep -v -- '-unsigned' | head -1)
+          [ -n "$SRC" ] || { echo "no release APK"; exit 1; }
+          APK="opensungnotes-${VERSION}.apk"
+          cp "$SRC" "$APK"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" --clobber
+          else
+            gh release create "$TAG" "$APK" --title "Opensung Notes ${TAG}" --generate-notes
+          fi
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: opensungnotes-release-apk
+          path: opensungnotes-*.apk
+          if-no-files-found: error
+          retention-days: 30

@@ -39,7 +39,7 @@ import java.nio.FloatBuffer
 import java.nio.LongBuffer
 import java.security.MessageDigest
 
-/** Handwritten maths to LaTeX on device, with optional models downloaded from the Sponka-Math-Models releases. */
+/** Handwritten maths to LaTeX on device, with optional models downloaded from the public math-model releases. */
 object MathOcr {
 
     sealed interface State {
@@ -51,27 +51,30 @@ object MathOcr {
 
     const val DEFAULT_MODEL = "pix2text-mfr"
 
-    /** The one the picker marks as recommended. */
-    const val RECOMMENDED_MODEL = "texteller"
+    /** The picker marks the default model (pix2text-mfr 1.5) as recommended. */
+    const val RECOMMENDED_MODEL = DEFAULT_MODEL
 
     /** The picker's last option: an LLM behind an API the user sets up, see [MathLlm]. */
     const val CUSTOM_LLM = "custom-llm"
 
     /** Picker order, best pick first; models not listed follow by name. */
-    private val ORDER = listOf("texteller", "pix2text-mfr", "pp-formulanet-l")
+    private val ORDER = listOf("pix2text-mfr", "texteller", "pp-formulanet-l")
 
-    private const val REPO = "NeDDy3z/Sponka-Math-Models"
-    private const val RELEASES_API = "https://api.github.com/repos/$REPO/releases"
-    private const val RUNTIME = "https://github.com/$REPO/releases/download/onnxruntime-v1.30.0/"
+    // The model releases live in a public GitHub repository. Its numeric id and asset ids keep
+    // download links stable without baking a single upstream name into this fork.
+    private const val MODELS_REPO_ID = 1462791006
+    private const val GH_API = "https://api.github.com"
+    private const val RELEASES_API = "$GH_API/repositories/$MODELS_REPO_ID/releases"
+    private const val ASSET_API = "$GH_API/repositories/$MODELS_REPO_ID/releases/assets/"
     private const val RUNTIME_LIB = "libonnxruntime.so"
     private const val MANIFEST = "model.json"
     private const val OFFLINE_MANIFEST = "math/pix2text-mfr.json"
 
     /** ONNX Runtime 1.30.0's core library, matching the bridge in the APK, per CPU type. */
     private val RUNTIME_FILES = mapOf(
-        "arm64-v8a" to MathModel.File(RUNTIME_LIB, 12_381_936, "e5eefba49721afb5b17d55f7d8eb16ec0f64c384c6ff08d49950393fcf086f24", 32_990_480, RUNTIME + "libonnxruntime-1.30.0-arm64-v8a.so.gz"),
-        "armeabi-v7a" to MathModel.File(RUNTIME_LIB, 11_179_985, "081ce89dd67b4c5e664e4a24695b3826e43c15c91d55ea817714998394a89c85", 23_311_344, RUNTIME + "libonnxruntime-1.30.0-armeabi-v7a.so.gz"),
-        "x86_64" to MathModel.File(RUNTIME_LIB, 14_373_545, "104769accac47a9459de4355c693048b6e80408a21449fc892c874b5054cba62", 39_348_488, RUNTIME + "libonnxruntime-1.30.0-x86_64.so.gz"),
+        "arm64-v8a" to MathModel.File(RUNTIME_LIB, 12_381_936, "e5eefba49721afb5b17d55f7d8eb16ec0f64c384c6ff08d49950393fcf086f24", 32_990_480, ASSET_API + "763400065"),
+        "armeabi-v7a" to MathModel.File(RUNTIME_LIB, 11_179_985, "081ce89dd67b4c5e664e4a24695b3826e43c15c91d55ea817714998394a89c85", 23_311_344, ASSET_API + "763400069"),
+        "x86_64" to MathModel.File(RUNTIME_LIB, 14_373_545, "104769accac47a9459de4355c693048b6e80408a21449fc892c874b5054cba62", 39_348_488, ASSET_API + "763400068"),
     )
 
     /** The runtime build this process can load: its own bitness, the device's preferred CPU type. */
@@ -246,6 +249,9 @@ object MathOcr {
                     conn.instanceFollowRedirects = true
                     conn.connectTimeout = 20_000
                     conn.readTimeout = 30_000
+                    // GitHub's asset API streams the binary only with this Accept type; a plain
+                    // GET returns JSON metadata instead. The browser download URL ignores it.
+                    if (url.startsWith("$GH_API/")) conn.setRequestProperty("Accept", "application/octet-stream")
                     if (have > 0) conn.setRequestProperty("Range", "bytes=$have-")
                     try {
                         val resumed = have > 0 && conn.responseCode == 206

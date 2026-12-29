@@ -46,11 +46,10 @@ import com.xnotes.ui.theme.LocalPalette
 import com.xnotes.ui.theme.toComposeColor
 
 // The project's links.
-private const val N_REPO_URL = "https://github.com/NeDDy3z/Sponka"
-private const val N_ISSUES_URL = "https://github.com/NeDDy3z/Sponka/issues/new"
-private const val N_WIKI_URL = "https://github.com/NeDDy3z/Sponka/wiki"
-private const val N_ROADMAP_URL = "https://github.com/users/NeDDy3z/projects/6"
-private const val SITE_URL = "https://sponka.neddy.dev"
+private const val N_REPO_URL = "https://github.com/Brick098TheFirst/OpensungNotes"
+private const val N_ISSUES_URL = "https://github.com/Brick098TheFirst/OpensungNotes/issues/new"
+private const val N_WIKI_URL = "https://github.com/Brick098TheFirst/OpensungNotes/wiki"
+private const val N_ROADMAP_URL = "https://github.com/Brick098TheFirst/OpensungNotes"
 
 // GitHub logins shown on the About pane.
 private val TEAM = listOf("NeDDy3z" to R.string.about_role_owner, "failure-404" to R.string.about_role_manager)
@@ -145,8 +144,8 @@ fun AboutPane() {
             LinkCard(
                 stringResource(R.string.about_legal),
                 AboutLink(XnotesIcons.info, stringResource(R.string.about_license)) { open("$N_REPO_URL/blob/master/LICENSE") },
-                AboutLink(XnotesIcons.info, stringResource(R.string.about_privacy)) { open("$SITE_URL/privacy-policy") },
-                AboutLink(XnotesIcons.info, stringResource(R.string.about_terms)) { open("$SITE_URL/tos") },
+                AboutLink(XnotesIcons.info, stringResource(R.string.about_privacy)) { open("$N_REPO_URL/blob/master/PRIVACY.md") },
+                AboutLink(XnotesIcons.info, stringResource(R.string.about_terms)) { open("$N_REPO_URL/blob/master/LICENSE") },
             )
         }
     }

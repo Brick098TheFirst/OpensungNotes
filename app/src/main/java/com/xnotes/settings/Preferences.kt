@@ -70,7 +70,7 @@ data class Preferences(
     val moveHandleAlways: Boolean = false,
     /** Language for handwriting-to-text (Convert to text): BCP-47 tag, "cs" (Czech) | "en" (English). */
     val ocrLanguage: String = "cs",
-    /** Which handwritten-maths model converts ink to LaTeX (an id from the Sponka-Math-Models releases). */
+    /** Which handwritten-maths model converts ink to LaTeX (an id from the public math-model releases). */
     val mathModel: String = "pix2text-mfr",
     /** The custom LLM math option: an OpenAI-compatible base URL, model and prompt ("" = built-in). The key stays on the device. */
     val mathLlmUrl: String = "",

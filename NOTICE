@@ -29,7 +29,7 @@ The larger handwritten-formula models are no longer bundled. The optional handwr
 math feature can download TexTeller 3.0 (Apache License 2.0,
 https://github.com/OleehyO/TexTeller), pix2text-mfr 1.5 (MIT License, Pix2Text by
 BreezeDeus, https://github.com/breezedeus/Pix2Text) or PP-FormulaNet (Apache License 2.0)
-from https://github.com/NeDDy3z/Sponka-Math-Models on request and runs them with ONNX
+from the project's public math-model releases on request and runs them with ONNX
 Runtime (MIT License, https://github.com/microsoft/onnxruntime). Their licence notices
 remain in app/src/main/assets/licenses/texteller-Apache-2.0.txt and
 app/src/main/assets/licenses/pix2text-mfr-MIT.txt. F-Droid builds do not bundle ONNX

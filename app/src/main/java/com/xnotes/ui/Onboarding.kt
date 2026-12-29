@@ -79,7 +79,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private enum class OnboardingStep { WELCOME, STORAGE, THEME, INPUT, HOME, SYNC, PERMISSIONS, OCR, TOOLBAR, DONE }
+private enum class OnboardingStep { WELCOME, STORAGE, MATH, THEME, INPUT, HOME, SYNC, PERMISSIONS, OCR, TOOLBAR, DONE }
 
 /** First-run setup, drawn over everything until finished or skipped. Storage comes first, and the
  * other pages reuse the Preferences controls, so both edit the same settings. */
@@ -91,7 +91,7 @@ fun Onboarding(editor: Editor) {
     val scope = rememberCoroutineScope()
     val steps = OnboardingStep.entries
     var stepIndex by rememberSaveable { mutableStateOf(0) }
-    // Quick setup stops after the storage page; full setup walks every page.
+    // Quick setup goes through storage and the math-model page; full setup walks every page.
     var fullSetup by rememberSaveable { mutableStateOf(true) }
     val step = steps[stepIndex]
     fun granted(permission: String) = ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
@@ -120,7 +120,7 @@ fun Onboarding(editor: Editor) {
     var afterReminder by remember { mutableStateOf<(() -> Unit)?>(null) }
     fun leave(go: () -> Unit) {
         val downloading = MathOcr.states.value[editor.preferences.mathModel] is MathOcr.State.Downloading
-        if (steps[stepIndex] == OnboardingStep.OCR && downloading && !reminded) afterReminder = go else go()
+        if ((steps[stepIndex] == OnboardingStep.OCR || steps[stepIndex] == OnboardingStep.MATH) && downloading && !reminded) afterReminder = go else go()
     }
     var prefs by remember { mutableStateOf(editor.preferences) }
     fun update(p: Preferences) {
@@ -252,6 +252,23 @@ fun Onboarding(editor: Editor) {
                                         Text(stringResource(R.string.onboarding_copying), color = palette.text.toComposeColor(), fontSize = 13.sp)
                                     }
                                 }
+                                OnboardingStep.MATH -> {
+                                    SectionTitle(stringResource(R.string.onboarding_math_title))
+                                    PrefCard(stringResource(R.string.pref_ocr_math)) {
+                                        Text(
+                                            stringResource(R.string.onboarding_math_text),
+                                            color = palette.textDim.toComposeColor(),
+                                            fontSize = 13.sp,
+                                            lineHeight = 18.sp,
+                                        )
+                                        if (com.xnotes.BuildConfig.OCR) {
+                                            MathAddonControls(prefs, ::update, onTrain = null, training = false)
+                                        } else {
+                                            OcrUnavailableNote()
+                                        }
+                                    }
+                                    PrefHelp(stringResource(R.string.onboarding_math_skip_note))
+                                }
                                 OnboardingStep.THEME -> {
                                     SectionTitle(stringResource(R.string.pref_appearance))
                                     PrefCard(stringResource(R.string.pref_card_interface)) { ThemeControls(prefs, ::update, ::updateHome) }
@@ -319,7 +336,11 @@ fun Onboarding(editor: Editor) {
                     if (step == OnboardingStep.DONE) {
                         SheetButton(stringResource(R.string.onboarding_finish), kind = ButtonKind.CONFIRM, onClick = editor::finishOnboarding)
                     } else if (!fullSetup) {
-                        SheetButton(stringResource(R.string.onboarding_finish), kind = ButtonKind.CONFIRM, enabled = ready, onClick = editor::finishOnboarding)
+                        if (step == OnboardingStep.MATH) {
+                            SheetButton(stringResource(R.string.onboarding_finish), kind = ButtonKind.CONFIRM, enabled = ready, onClick = editor::finishOnboarding)
+                        } else {
+                            SheetButton(stringResource(R.string.onboarding_continue), kind = ButtonKind.CONFIRM, enabled = ready) { leave { forward() } }
+                        }
                     } else {
                         SheetButton(stringResource(R.string.onboarding_skip), enabled = ready) { confirmSkip = true }
                         // Storage can't be skipped, so its page only offers Continue.

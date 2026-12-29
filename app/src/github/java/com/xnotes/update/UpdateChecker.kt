@@ -8,8 +8,8 @@ import java.net.URL
 
 /** Checks GitHub for a newer release. The tag without its "v" matches the installed versionName. */
 object UpdateChecker {
-    private const val LATEST_RELEASE_API = "https://api.github.com/repos/NeDDy3z/Sponka/releases/latest"
-    const val RELEASES_URL = "https://github.com/NeDDy3z/Sponka/releases/latest"
+    private const val LATEST_RELEASE_API = "https://api.github.com/repos/Brick098TheFirst/OpensungNotes/releases/latest"
+    const val RELEASES_URL = "https://github.com/Brick098TheFirst/OpensungNotes/releases/latest"
 
     sealed interface Status {
         data class UpToDate(val version: String) : Status

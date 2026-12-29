@@ -109,7 +109,7 @@ class CastServer(private val viewer: String, private val onViewers: (Int) -> Uni
 
     companion object {
         const val PORT = 8000
-        private const val BOUNDARY = "sponkaframe"
+        private const val BOUNDARY = "opensungframe"
         private const val MAX_CONNECTIONS = 64
         private const val MAX_REQUEST = 8192
         private const val REQUEST_TIMEOUT_MS = 5000
