@@ -15,6 +15,7 @@
 - **Images in notes**: add images or photos as pages, import many at once, or drop them in from other apps.
 - **Animated GIFs**: GIFs play on the page.
 - **Receive from xnotes**: open notes and canvases shared from xnotes.
+- **Opensung pen menu hand-off**: the Opensung Magisk module's Quick Note opens a fresh note here directly (`com.neddy.nnotes.action.NEW_NOTE`), and Screen Write / Quick Note can hand a finished page over as its first image page. Sharing any image with Opensung Notes also imports it as a new note.
 - **Tabs**: the Opensung Notes tabs instead of the xnotes ones. Colour-code them, reorder them, pair two into a split, swap sides, and open a file beside a note.
 - **Tab tools and settings**: the tabs menu has Tools to pick and reorder the xnotes tray tools (timer, Pomodoro, stopwatch, time and battery, hide toolbar), and Tab preferences for the tab width: fit, full name or fixed.
 - **Show or hide tabs**: with one tab the strip is hidden until Show tabs in the gear panel, with several it shows until Hide tabs.
