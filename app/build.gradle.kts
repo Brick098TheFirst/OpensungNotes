@@ -27,8 +27,8 @@ android {
         applicationId = "com.neddy.nnotes"
         minSdk = 26
         targetSdk = 36
-        versionCode = 144
-        versionName = "1.22.0"
+        versionCode = 145
+        versionName = "1.23.0"
         buildConfigField("String", "UPSTREAM_VERSION_NAME", "\"0.9.14\"")
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
@@ -76,6 +76,9 @@ android {
         debug {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
+            // Keep CI debug artifacts on the same stable key too, so installing a newer
+            // workflow build updates the previous one instead of asking to uninstall it.
+            if (hasReleaseSigning) signingConfig = signingConfigs.getByName("release")
         }
         release {
             if (hasReleaseSigning) signingConfig = signingConfigs.getByName("release")

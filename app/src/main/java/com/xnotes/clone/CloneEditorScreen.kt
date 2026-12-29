@@ -30,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,10 +54,16 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.core.content.FileProvider
 import com.xnotes.R
+import com.xnotes.platform.MathOcr
 import com.xnotes.settings.ToolbarPosition
+import com.xnotes.ui.ButtonKind
+import com.xnotes.ui.DialogButton
+import com.xnotes.ui.DialogButtons
 import com.xnotes.ui.Editor
 import com.xnotes.ui.InfiniteToolbar
 import com.xnotes.ui.LocalToolbarLook
+import com.xnotes.ui.MathAddonControls
+import com.xnotes.ui.SheetDialog
 import com.xnotes.ui.TextEditorOverlay
 import com.xnotes.ui.Toolbar
 import com.xnotes.ui.SearchTab
@@ -88,7 +95,13 @@ internal fun CloneEditorScreen(
     var pagesOpen by remember { mutableStateOf(false) }
     var searchOpen by remember { mutableStateOf(false) }
     var showInfo by remember { mutableStateOf(false) }
+    var mathPrompt by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
+    val mathStates by MathOcr.states.collectAsState()
+    LaunchedEffect(Unit) { MathOcr.refresh(context) }
+    val prefsTick = editor.prefsVersion
+    val mathModelId = remember(prefsTick) { editor.preferences.mathModel }
+    val mathReady = remember(prefsTick, mathModelId, mathStates) { MathOcr.isInstalled(context, mathModelId) }
     val canvas = editor.canvasOpen
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(editor.noteOpen) {
@@ -307,6 +320,7 @@ internal fun CloneEditorScreen(
             pagesOpen -> pagesOpen = false
             searchOpen -> searchOpen = false
             showInfo -> showInfo = false
+            mathPrompt -> mathPrompt = false
             editor.editingField != null -> editor.commitText()
             editor.flowEditingActive -> editor.flowText.endSession()
             editor.canvasOpen && editor.infiniteOrNull?.editingField != null -> editor.infinite.commitText(null)
@@ -341,11 +355,17 @@ internal fun CloneEditorScreen(
                 tokens = tokens,
                 canvas = canvas,
                 overflowOpen = overflowOpen,
+                mathReady = mathReady,
                 onOverflow = { overflowOpen = true },
                 onOverflowDismiss = { overflowOpen = false },
                 onBack = { editor.goHome() },
                 onPages = { pagesOpen = true },
                 onAttach = { imagePicker.launch(arrayOf("image/*")) },
+                onMathSolver = {
+                    overflowOpen = false
+                    if (!mathReady && !editor.mathSolverOn) mathPrompt = true
+                    else action(CloneEditorAction.TOGGLE_MATH_SOLVER)
+                },
                 onAction = ::action,
             )
             CompositionLocalProvider(
@@ -529,6 +549,26 @@ internal fun CloneEditorScreen(
             },
         )
     }
+
+    if (mathPrompt) {
+        SheetDialog(
+            title = stringResource(R.string.math_install_prompt_title),
+            onDismiss = { mathPrompt = false },
+            text = stringResource(R.string.math_install_prompt_text),
+            foot = {
+                DialogButtons {
+                    DialogButton(stringResource(R.string.clone_close), ButtonKind.CHOICE) { mathPrompt = false }
+                }
+            },
+        ) {
+            MathAddonControls(
+                prefs = editor.preferences,
+                update = { editor.applyPreferences(it) },
+                onTrain = null,
+                training = false,
+            )
+        }
+    }
     }
 }
 
@@ -538,11 +578,13 @@ private fun CloneEditorTopBar(
     tokens: CloneTokens,
     canvas: Boolean,
     overflowOpen: Boolean,
+    mathReady: Boolean,
     onOverflow: () -> Unit,
     onOverflowDismiss: () -> Unit,
     onBack: () -> Unit,
     onPages: () -> Unit,
     onAttach: () -> Unit,
+    onMathSolver: () -> Unit,
     onAction: (CloneEditorAction) -> Unit,
 ) {
     val title = if (canvas) editor.infinite.title else editor.title
@@ -581,7 +623,8 @@ private fun CloneEditorTopBar(
                     CloneMenuItem(
                         text = stringResource(if (editor.mathSolverOn) R.string.clone_maths_turn_off else R.string.clone_maths_turn_on),
                         tokens = tokens,
-                        onClick = { onAction(CloneEditorAction.TOGGLE_MATH_SOLVER) },
+                        muted = !mathReady && !editor.mathSolverOn,
+                        onClick = onMathSolver,
                     )
                 }
                 if (!canvas) {

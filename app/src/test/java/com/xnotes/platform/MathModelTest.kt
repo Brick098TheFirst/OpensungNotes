@@ -16,12 +16,13 @@ class MathModelTest {
     @Test fun parsesBundledManifest() {
         val m = MathModel.parse(JSONObject(bundled))
         assertEquals("pix2text-mfr", m.id)
+        assertEquals("1.5", m.version)
         assertEquals(3, m.files.size)
         assertEquals(87_510_770L + 32_026_253L + 113_168L, m.downloadBytes)
         assertEquals(384, m.input.width)
         assertEquals(5, m.decode.skipBelow)
         assertEquals("byte-bpe", m.tokenizer)
-        assertTrue(m.files.all { it.url!!.startsWith("https://github.com/NeDDy3z/Sponka-Math-Models/releases/download/pix2text-mfr-v1.5/") })
+        assertTrue(m.files.all { it.url!!.startsWith("https://api.github.com/repositories/1462791006/releases/assets/") })
     }
 
     @Test fun releaseListingGivesManifestsAndFileUrls() {

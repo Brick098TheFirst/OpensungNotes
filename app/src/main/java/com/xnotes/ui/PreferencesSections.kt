@@ -105,7 +105,12 @@ import kotlinx.coroutines.launch
 
 /** Pick the handwritten-maths model and download, update or delete it; [onTrain] opens training. */
 @Composable
-internal fun MathAddonControls(prefs: Preferences, update: (Preferences) -> Unit, onTrain: (() -> Unit)? = null) {
+internal fun MathAddonControls(
+    prefs: Preferences,
+    update: (Preferences) -> Unit,
+    onTrain: (() -> Unit)? = null,
+    training: Boolean = true,
+) {
     val selected = prefs.mathModel
     val onSelect: (String) -> Unit = { update(prefs.copy(mathModel = it)) }
     val custom = selected == MathOcr.CUSTOM_LLM
@@ -144,7 +149,7 @@ internal fun MathAddonControls(prefs: Preferences, update: (Preferences) -> Unit
         if (state is MathOcr.State.Downloading) wasDownloading = model.id
         else if (state == MathOcr.State.Installed && wasDownloading == model.id) {
             wasDownloading = null
-            offerFor = model
+            if (training) offerFor = model
         }
     }
 
@@ -201,22 +206,24 @@ internal fun MathAddonControls(prefs: Preferences, update: (Preferences) -> Unit
         if (here != null && MathModel.newer(model.version, here.version)) {
             OutlinedSheetButton(stringResource(R.string.math_model_update, model.version, sizeMb), Modifier.fillMaxWidth(), enabled = !busy) { MathOcr.startDownload(context, model) }
         }
-        val counts by produceState(0 to 0, usedId, trainedVersion) {
-            value = withContext(Dispatchers.IO) { MathTraining.trainedCount(context, usedId) to MathTraining.unlearnedCount(context, usedId) }
-        }
-        val (trained, unlearned) = counts
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                if (trained > 0) pluralStringResource(R.plurals.math_model_trained, trained, trained) else stringResource(R.string.math_model_untrained),
-                color = palette.textDim.toComposeColor(), fontSize = 12.sp, modifier = Modifier.weight(1f),
-            )
-            onTrain?.let { OutlinedSheetButton(stringResource(R.string.math_practice_open), onClick = it) }
-        }
-        val progress = learning
-        if (progress != null) {
-            PrefHelp(progress)
-        } else if (unlearned > 0) {
-            OutlinedSheetButton(stringResource(R.string.math_model_learn_saved, unlearned), Modifier.fillMaxWidth()) { learnFromSaved(usedId) }
+        if (training) {
+            val counts by produceState(0 to 0, usedId, trainedVersion) {
+                value = withContext(Dispatchers.IO) { MathTraining.trainedCount(context, usedId) to MathTraining.unlearnedCount(context, usedId) }
+            }
+            val (trained, unlearned) = counts
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    if (trained > 0) pluralStringResource(R.plurals.math_model_trained, trained, trained) else stringResource(R.string.math_model_untrained),
+                    color = palette.textDim.toComposeColor(), fontSize = 12.sp, modifier = Modifier.weight(1f),
+                )
+                onTrain?.let { OutlinedSheetButton(stringResource(R.string.math_practice_open), onClick = it) }
+            }
+            val progress = learning
+            if (progress != null) {
+                PrefHelp(progress)
+            } else if (unlearned > 0) {
+                OutlinedSheetButton(stringResource(R.string.math_model_learn_saved, unlearned), Modifier.fillMaxWidth()) { learnFromSaved(usedId) }
+            }
         }
     }
     if (confirmDelete) {
@@ -232,7 +239,7 @@ internal fun MathAddonControls(prefs: Preferences, update: (Preferences) -> Unit
             },
         )
     }
-    offerFor?.let { m ->
+    if (training) offerFor?.let { m ->
         val saved = remember(m.id) { MathTraining.unlearnedCount(context, m.id) }
         SheetDialog(
             title = stringResource(R.string.math_training_offer_title, m.name),
@@ -411,9 +418,9 @@ internal fun HandwritingLanguageControls(selected: String, onSelect: (String) ->
 
 /** Locales the app ships strings for; keep in sync with the res/values-* folders. */
 private val APP_LANGUAGES = listOf("en", "ar", "cs", "de", "es", "fr", "he", "it", "ko", "ml", "pt-BR", "pt-PT", "ru", "si", "sv", "th", "tr", "uk", "zh-Hans")
-private const val OCR_GITHUB_URL = "https://github.com/NeDDy3z/Sponka/releases"
+private const val OCR_GITHUB_URL = "https://github.com/Brick098TheFirst/OpensungNotes/releases"
 private const val OCR_PLAY_URL = "https://play.google.com/store/apps/details?id=com.neddy.nnotes"
-private const val LANGUAGE_REQUEST_URL = "https://github.com/NeDDy3z/Sponka/issues/new?title=Language+request%3A+"
+private const val LANGUAGE_REQUEST_URL = "https://github.com/Brick098TheFirst/OpensungNotes/issues/new?title=Language+request%3A+"
 
 private fun nativeName(tag: String): String {
     val locale = java.util.Locale.forLanguageTag(tag)

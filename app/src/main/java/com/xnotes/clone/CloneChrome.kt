@@ -189,13 +189,15 @@ internal fun CloneMenuItem(
     tokens: CloneTokens,
     onClick: () -> Unit,
     enabled: Boolean = true,
+    /** Draw it dimmed like a disabled entry, while still letting the tap open an install prompt. */
+    muted: Boolean = false,
 ) {
     DropdownMenuItem(
         text = { Text(text) },
         onClick = onClick,
         enabled = enabled,
         colors = MenuDefaults.itemColors(
-            textColor = tokens.text,
+            textColor = if (muted) tokens.muted.copy(alpha = 0.55f) else tokens.text,
             disabledTextColor = tokens.muted.copy(alpha = 0.55f),
         ),
     )

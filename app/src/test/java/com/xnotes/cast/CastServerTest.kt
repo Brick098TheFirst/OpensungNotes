@@ -44,10 +44,10 @@ class CastServerTest {
         server.show("one".toByteArray())
         ask("/stream").use { s ->
             val input = BufferedInputStream(s.getInputStream())
-            input.readUntil("--sponkaframe\r\n")
-            assertTrue(input.readUntil("--sponkaframe\r\n").contains("\r\n\r\none\r\n"))
+            input.readUntil("--opensungframe\r\n")
+            assertTrue(input.readUntil("--opensungframe\r\n").contains("\r\n\r\none\r\n"))
             server.show("two".toByteArray())
-            assertTrue(input.readUntil("--sponkaframe\r\n").contains("\r\n\r\ntwo\r\n"))
+            assertTrue(input.readUntil("--opensungframe\r\n").contains("\r\n\r\ntwo\r\n"))
             assertEquals(1, counts.poll(3, TimeUnit.SECONDS))
         }
         server.show("three".toByteArray())
