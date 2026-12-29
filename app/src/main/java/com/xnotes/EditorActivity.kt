@@ -180,6 +180,8 @@ private fun standardPenAction(action: Int): Int = when (action) {
 /** Whether this process has shown the app before: a rebuilt activity is a start only in a new process. */
 private var startedInProcess = false
 
+private const val ACTION_NEW_NOTE = "com.neddy.nnotes.action.NEW_NOTE"
+
 class EditorActivity : ComponentActivity() {
 
     // The editor owns the fullscreen state (persisted preference, default depends on the display
@@ -190,6 +192,11 @@ class EditorActivity : ComponentActivity() {
     private var pendingImport by mutableStateOf<List<Uri>>(emptyList())
     // A file opened from another app ("Open with"), shown as a preview until it is saved.
     private var pendingPreview by mutableStateOf<Uri?>(null)
+    // A hand-off from another app (e.g. the Opensung pen menu) asking for a new note right away;
+    // the optional image becomes its first page instead of going through the import prompt.
+    private var pendingNewNote by mutableStateOf(false)
+    private var pendingNewNoteImage by mutableStateOf<Uri?>(null)
+    private var pendingNewNoteTitle by mutableStateOf<String?>(null)
     // Whether the editor has composed; the first frame, and with it the system splash, waits for it.
     private var launched = false
 
@@ -252,7 +259,7 @@ class EditorActivity : ComponentActivity() {
                 }
                 // The existing main menu remains the launch surface; opening a note uses the
                 // classic editor toolbar below its existing header.
-                if (starting && pendingImport.isEmpty() && pendingPreview == null) ed.goHomeAll()
+                if (starting && pendingImport.isEmpty() && pendingPreview == null && !pendingNewNote) ed.goHomeAll()
                 com.xnotes.platform.PdfExports.resume() // PDFs the last run left with pages behind, or half copied
                 ready = true
                 ed.prewarmBackstage() // warm recents/explorer caches so the first backstage open is instant
@@ -282,6 +289,33 @@ class EditorActivity : ComponentActivity() {
                                 )
                             }
                             if (ed.onboardingOpen) com.xnotes.ui.Onboarding(ed)
+                        }
+                        // Opensung hand-off: a fresh note, optionally with the shared image as page one.
+                        LaunchedEffect(ready, pendingNewNote) {
+                            if (!ready || !pendingNewNote) return@LaunchedEffect
+                            pendingNewNote = false
+                            val image = pendingNewNoteImage
+                            pendingNewNoteImage = null
+                            val suggested = pendingNewNoteTitle
+                            pendingNewNoteTitle = null
+                            ed.newNote()
+                            if (image != null) {
+                                val name = displayNameOf(context.contentResolver, image)
+                                    ?: ((suggested ?: "Pen note").let { if (it.endsWith(".png", true)) it else "$it.png" })
+                                val mime = runCatching { context.contentResolver.getType(image) }.getOrNull() ?: "image/png"
+                                val before = ed.state.document.pages.size
+                                val ok = ed.importIntoOpenNote(image.toString(), name, mime, 0)
+                                if (ok) {
+                                    val imported = ed.state.document.pages.size - before
+                                    if (imported > 0) {
+                                        // Drop the blank page the fresh note started with, leaving
+                                        // only the imported page(s) - a screenshot note, not two pages.
+                                        ed.deletePages((imported until ed.state.document.pages.size).toList())
+                                    }
+                                } else {
+                                    ed.message = resources.getString(R.string.err_read_image)
+                                }
+                            }
                         }
                         com.xnotes.ui.EyedropperOverlay()
                         if (classicImport) {
@@ -342,14 +376,21 @@ class EditorActivity : ComponentActivity() {
     }
 
     private fun takeIntent(intent: Intent?) {
-        if (intent?.action == Intent.ACTION_VIEW) intent.data?.let { pendingPreview = it }
-        else importUris(intent).takeIf { it.isNotEmpty() }?.let { pendingImport = it }
+        when {
+            intent?.action == ACTION_NEW_NOTE -> {
+                pendingNewNote = true
+                pendingNewNoteImage = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
+                pendingNewNoteTitle = intent.getStringExtra(Intent.EXTRA_TITLE)
+            }
+            intent?.action == Intent.ACTION_VIEW -> intent.data?.let { pendingPreview = it }
+            else -> importUris(intent).takeIf { it.isNotEmpty() }?.let { pendingImport = it }
+        }
     }
 
     // The files carried by an inbound SEND or SEND_MULTIPLE ("Share") intent: PDFs, markdown,
-    // and the notes and canvases xnotes shares as octet-stream, which only their names tell apart.
+    // images, and the notes and canvases xnotes shares as octet-stream, which only their names tell apart.
     private fun importUris(intent: Intent?): List<Uri> {
-        fun wanted(u: Uri) = intent?.type in IMPORT_TYPES ||
+        fun wanted(u: Uri) = intent?.type in IMPORT_TYPES || intent?.type?.startsWith("image/") == true ||
             com.xnotes.core.util.DocumentKind.isDocument(displayNameOf(contentResolver, u).orEmpty())
         return when (intent?.action) {
             Intent.ACTION_SEND -> listOfNotNull(IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)?.takeIf(::wanted))

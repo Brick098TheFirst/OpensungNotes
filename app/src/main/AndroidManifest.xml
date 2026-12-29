@@ -94,6 +94,23 @@
                 <data android:mimeType="text/markdown" />
                 <data android:mimeType="text/x-markdown" />
             </intent-filter>
+            <!-- "Share" an image (e.g. an Opensung Screen Write / Quick Note page): import it as a note. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+            <!-- Opensung module hand-off: open a fresh note immediately, optionally seeded
+                 with an image in EXTRA_STREAM (see PalmRejectionFix/core/OpensungNotes.kt). -->
+            <intent-filter>
+                <action android:name="com.neddy.nnotes.action.NEW_NOTE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="com.neddy.nnotes.action.NEW_NOTE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
             <!-- Notes and canvases shared from xnotes (one or many), and PDFs shared together. -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
