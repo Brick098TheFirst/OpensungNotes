@@ -128,10 +128,14 @@ fun CropOverlay(host: CropHost) {
         val gap = with(density) { 12.dp.toPx() }
         var bar by remember { mutableStateOf(IntSize.Zero) }
         val below = frame.centerY + halfH + gap
-        val y = if (below + bar.height <= roomH) below else frame.centerY - halfH - gap - bar.height
+        val maxY = (roomH - bar.height).coerceAtLeast(0)
+        val y = (if (below + bar.height <= roomH) below else frame.centerY - halfH - gap - bar.height)
+            .toInt().coerceIn(0, maxY)
+        val maxX = (constraints.maxWidth - bar.width).coerceAtLeast(0)
+        val x = (frame.centerX - bar.width / 2f).roundToInt().coerceIn(0, maxX)
         Row(
             Modifier
-                .offset { IntOffset((frame.centerX - bar.width / 2f).roundToInt(), y.roundToInt().coerceAtLeast(0)) }
+                .offset { IntOffset(x, y) }
                 .onSizeChanged { bar = it }
                 .floatingBar()
                 .padding(horizontal = BAR_END),

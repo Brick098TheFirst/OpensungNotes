@@ -82,9 +82,15 @@ fun MathChoicesStrip(editor: Editor) {
                 val margin = 8.dp.roundToPx()
                 val strip = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0, maxWidth = (constraints.maxWidth - 2 * margin).coerceAtLeast(0)))
                 val x = (centerX - strip.width / 2f).roundToInt().coerceIn(margin, (constraints.maxWidth - strip.width - margin).coerceAtLeast(margin))
-                // A tall strip that would run off the bottom goes above the formula (and its bar) instead.
+                // A tall strip that would run off the bottom goes above the formula (and its bar)
+                // instead; if neither side fits, clamp it inside the pane rather than off-screen.
                 val above = rect.top.toFloat() - gap - strip.height - if (barBelow) 0f else barHeight + gap
-                val top = if (y + strip.height <= constraints.maxHeight - margin || above < margin) y else above
+                val maxTop = (constraints.maxHeight - strip.height - margin).coerceAtLeast(margin).toFloat()
+                val top = when {
+                    y + strip.height <= constraints.maxHeight - margin -> y
+                    above >= margin -> above
+                    else -> (constraints.maxHeight - strip.height - margin).coerceAtLeast(margin).toFloat()
+                }.coerceIn(margin.toFloat(), maxTop)
                 layout(strip.width, strip.height) { strip.place(x, top.roundToInt()) }
             }
             .clip(MaterialTheme.shapes.medium)

@@ -31,6 +31,7 @@
     <string name="clone_descending" translatable="false">Descending</string>
     <string name="clone_new_note" translatable="false">New note</string>
     <string name="clone_new_folder" translatable="false">New folder</string>
+    <string name="clone_name" translatable="false">Name</string>
     <string name="clone_import_pdf" translatable="false">Import PDF</string>
     <string name="clone_choose_folder" translatable="false">Choose folder</string>
     <string name="clone_use_app_storage" translatable="false">Use app storage</string>

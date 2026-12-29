@@ -806,7 +806,7 @@ internal fun NewNoteScreen(
                 val wide = maxWidth >= 720.dp
                 Column(Modifier.fillMaxSize()) {
                     Row(
-                        Modifier.fillMaxWidth().height(TOP_BAR).padding(start = if (wide) 16.dp else 12.dp, end = if (wide) GUTTER else 12.dp),
+                        Modifier.fillMaxWidth().height(TOP_BAR).padding(start = if (wide) GUTTER else 16.dp, end = if (wide) GUTTER else 16.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(if (wide) 16.dp else 10.dp),
                     ) {

@@ -4,8 +4,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -54,27 +56,30 @@ fun TextStyleBar(editor: TextEditHost) {
 
     // The bar wraps its content so a long font name never clips the trailing controls;
     // its width is known only after layout, so centre by an estimate then the measured value.
-    var measuredWidthPx by remember { mutableStateOf<Float?>(null) }
+    var measuredWidthPx by remember(bar) { mutableStateOf<Float?>(null) }
     val estWidth = if (bar.editing) 240.dp else 196.dp
     val barHeightPx = with(density) { 44.dp.toPx() }
-    val barWidthPx = measuredWidthPx ?: with(density) { estWidth.toPx() }
     val gapPx = with(density) { 8.dp.toPx() }
     // When the box is only selected (not editing), the generic selection menu also sits above it,
     // so raise this bar by that menu's height + a gap to stack cleanly above it.
     val stackPx = if (!bar.editing) with(density) { 56.dp.toPx() } else 0f
     val minX = with(density) { 8.dp.toPx() }
 
-    val rect = bar.rect
-    val centerX = ((rect.left + rect.right) / 2.0).toFloat()
-    val xPx = (centerX - barWidthPx / 2f).coerceAtLeast(minX)
-    val above = rect.top.toFloat() - barHeightPx - gapPx - stackPx
-    val yPx = if (above > 0f) above else rect.bottom.toFloat() + gapPx + stackPx
-
-    val xDp = with(density) { xPx.toDp() }
-    val yDp = with(density) { yPx.toDp() }
-
-    // Tips open upward so they don't cover the box being styled.
+    // Tips open upward so they don't cover the box being styled. The full-pane constraints
+    // let the bar clamp its right/bottom edge as well as its left/top, so a text box near an
+    // edge never pushes the font/size/done controls out of the clipped pane.
     CompositionLocalProvider(LocalTipSide provides TipSide.ABOVE) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+        val barWidthPx = measuredWidthPx ?: with(density) { estWidth.toPx() }
+        val rect = bar.rect
+        val centerX = ((rect.left + rect.right) / 2.0).toFloat()
+        val maxX = (constraints.maxWidth - barWidthPx - minX).coerceAtLeast(minX)
+        val xPx = (centerX - barWidthPx / 2f).coerceIn(minX, maxX)
+        val above = rect.top.toFloat() - barHeightPx - gapPx - stackPx
+        val maxY = (constraints.maxHeight - barHeightPx - minX).coerceAtLeast(minX)
+        val yPx = (if (above > 0f) above else rect.bottom.toFloat() + gapPx + stackPx).coerceIn(minX, maxY)
+        val xDp = with(density) { xPx.toDp() }
+        val yDp = with(density) { yPx.toDp() }
         Row(
             modifier = Modifier
                 .offset(xDp, yDp)
@@ -113,6 +118,7 @@ fun TextStyleBar(editor: TextEditHost) {
                     }
                 }
             }
+        }
         }
     }
 }

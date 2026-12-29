@@ -40,6 +40,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -256,8 +257,9 @@ private fun PlayerPanel(session: AudioPlayback.Session, onDismiss: () -> Unit) {
     val dim = palette.textDim.toComposeColor()
     val long = session.duration >= 3_600_000
     // Not focusable, so a tap on the page passes through: on ink it seeks, elsewhere it closes this.
+    val panelWidth = (LocalConfiguration.current.screenWidthDp.dp - 24.dp).coerceAtMost(360.dp).coerceAtLeast(240.dp)
     DropdownMenu(expanded = true, onDismissRequest = onDismiss, properties = PopupProperties(focusable = false)) {
-        Column(Modifier.width(360.dp).padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 2.dp)) {
+        Column(Modifier.width(panelWidth).padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 2.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Icon(XnotesIcons.mic, contentDescription = null, tint = accent, modifier = Modifier.size(16.dp))
                 Text(

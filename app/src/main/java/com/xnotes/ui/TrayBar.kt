@@ -58,6 +58,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xnotes.R
@@ -585,7 +586,16 @@ private fun CastPopover(cast: Cast) {
             Column(Modifier.padding(10.dp)) {
                 PanelCaption(stringResource(R.string.cast_watching, cast.viewers))
                 SelectionContainer {
-                    Text(url.removePrefix("http://"), color = LocalPalette.current.text.toComposeColor(), fontSize = 20.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                    Text(
+                        url.removePrefix("http://"),
+                        color = LocalPalette.current.text.toComposeColor(),
+                        fontSize = 14.sp,
+                        lineHeight = 18.sp,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
             }
         }

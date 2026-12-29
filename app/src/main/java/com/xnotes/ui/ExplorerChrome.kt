@@ -568,7 +568,7 @@ private fun ViewPicker(
                     expanded = open,
                     onDismissRequest = { open = false },
                     modifier = Modifier.width(listWidth),
-                    offset = DpOffset(PICKER_WIDTH - listWidth, 4.dp),
+                    offset = DpOffset(fieldWidth - listWidth, 4.dp),
                 ) { items { open = false } }
             }
             beside?.invoke()
