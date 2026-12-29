@@ -99,8 +99,9 @@ internal fun CloneEditorScreen(
     var message by remember { mutableStateOf<String?>(null) }
     val mathStates by MathOcr.states.collectAsState()
     LaunchedEffect(Unit) { MathOcr.refresh(context) }
-    val mathModelId = editor.preferences.mathModel
-    val mathReady = remember(mathModelId, mathStates) { MathOcr.isInstalled(context, mathModelId) }
+    val prefsTick = editor.prefsVersion
+    val mathModelId = remember(prefsTick) { editor.preferences.mathModel }
+    val mathReady = remember(prefsTick, mathModelId, mathStates) { MathOcr.isInstalled(context, mathModelId) }
     val canvas = editor.canvasOpen
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(editor.noteOpen) {
